@@ -161,6 +161,7 @@ async fn delete_token(
 #[template(path = "editor.html")]
 struct EditorTpl<'a> {
     site: &'a str,
+    og_brand: &'a str,
     user: Option<&'a User>,
     share: Option<Share>,
 }
@@ -168,6 +169,7 @@ struct EditorTpl<'a> {
 async fn new_note(State(state): State<AppState>, WebUser(user): WebUser) -> Result<Response> {
     page::render(EditorTpl {
         site: &state.config.site_name,
+        og_brand: &state.config.og_brand,
         user: Some(&user),
         share: None,
     })
@@ -186,6 +188,7 @@ async fn edit_note(
     }
     page::render(EditorTpl {
         site: &state.config.site_name,
+        og_brand: &state.config.og_brand,
         user: Some(&user),
         share: Some(share),
     })

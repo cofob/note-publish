@@ -213,10 +213,10 @@ export async function initEditor(form: HTMLFormElement) {
         ? undefined
         : new Uint8Array(
             await ogImage({
-              eyebrow: d.site ?? "",
+              site: d.ogBrand ?? "",
               title: noteTitle,
               description: excerpt(text.value),
-              footer: location.host,
+              host: location.host,
               font: await fetch("/assets/manrope.woff2").then((r) => r.arrayBuffer()).catch(() => undefined),
             }),
           );

@@ -3,7 +3,7 @@
 {% block nav %}{% include "_user_nav.html" %}{% endblock %}
 {% block actions %}{% include "_user_actions.html" %}{% endblock %}
 {% block main %}
-<form id="np-editor" class="cf-stack np-editor" data-site="{{ site }}"
+<form id="np-editor" class="cf-stack np-editor" data-og-brand="{{ og_brand }}"
 {% if let Some(s) = share %} data-share-id="{{ s.id }}" data-slug="{{ s.slug }}" data-encrypted="{{ s.is_encrypted() }}"{% if let Some(n) = s.latest %} data-latest="{{ n }}"{% endif %}{% endif %}>
 <h1 class="cf-heading" data-level="1">{% if let Some(s) = share %}New version of {% if let Some(t) = s.title %}{{ t }}{% else %}{{ s.slug }}{% endif %}{% else %}New note{% endif %}</h1>
 

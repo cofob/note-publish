@@ -82,6 +82,8 @@ pub struct Config {
     /// Public base URL without trailing slash, e.g. `https://note.cofob.dev`.
     pub public_url: String,
     pub site_name: String,
+    /// Brand on generated og:image cards.
+    pub og_brand: String,
     pub oidc_issuer: String,
     pub oidc_client_id: String,
     pub oidc_client_secret: String,
@@ -98,6 +100,7 @@ impl Config {
         Ok(Config {
             public_url: req("PUBLIC_URL")?.trim_end_matches('/').to_string(),
             site_name: get("SITE_NAME").unwrap_or_else(|| "cofob share".into()),
+            og_brand: get("OG_BRAND").unwrap_or_else(|| "cfb shr".into()),
             oidc_issuer: req("OIDC_ISSUER")?.trim_end_matches('/').to_string(),
             oidc_client_id: req("OIDC_CLIENT_ID")?,
             oidc_client_secret: req("OIDC_CLIENT_SECRET")?,

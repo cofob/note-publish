@@ -5,6 +5,7 @@ import { excerpt, ogImage } from "../../web/src/og";
 import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/publish";
 import type { Api, HistoryMode } from "./api";
 import { collect, ignoreMatcher } from "./collect";
+import { convertLegacyInk, processInkSvgs } from "./ink";
 
 export interface ShareState {
   id: number;
@@ -20,7 +21,7 @@ export interface PublishOptions {
   historyMode: HistoryMode;
   ignore: string;
   message?: string;
-  siteName: string;
+  ogBrand: string;
   /** Server URL; also used to load the card font. */
   server: string;
 }
@@ -92,10 +93,11 @@ async function card(root: TFile | TFolder, title: string, files: SourceFile[], i
     .then((r) => r.arrayBuffer)
     .catch(() => undefined);
   return ogImage({
-    eyebrow: where && where !== "/" ? `${opts.siteName} · ${where}` : opts.siteName,
+    site: opts.ogBrand,
+    badge: where && where !== "/" ? where : undefined,
     title,
     description: excerpt(text),
-    footer: new URL(opts.server).host,
+    host: new URL(opts.server).host,
     font,
   });
 }
@@ -126,6 +128,14 @@ export async function publish(
     onProgress(`Read ${++read}/${collected.files.size}`);
     return { path, mime: mimeOf(file), data };
   });
+  // Ink: clean SVGs (renamed to *.ink.svg) and convert legacy code block embeds.
+  const renamed = processInkSvgs(files);
+  for (const noteLinks of Object.values(collected.links)) {
+    for (const [target, path] of Object.entries(noteLinks)) noteLinks[target] = renamed.get(path) ?? path;
+  }
+  for (const note of files.filter((f) => f.mime === "text/markdown")) {
+    await convertLegacyInk(app, note, files, (collected.links[note.path] ??= {}));
+  }
   // Excalidraw renders one drawing at a time.
   for (const [path, drawing] of collected.drawings) {
     onProgress(`Rendering drawing ${drawing.basename}`);

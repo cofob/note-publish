@@ -23,7 +23,8 @@ interface Settings {
   historyMode: HistoryMode;
   ignore: string;
   writeFrontmatter: boolean;
-  siteName: string;
+  /** Brand on generated preview images. */
+  ogBrand: string;
   /** Vault path → share. */
   shares: Record<string, ShareState>;
 }
@@ -36,7 +37,7 @@ const DEFAULTS: Settings = {
   historyMode: "none",
   ignore: "",
   writeFrontmatter: true,
-  siteName: "cofob share",
+  ogBrand: "cfb shr",
   shares: {},
 };
 
@@ -177,7 +178,7 @@ export default class NotePublish extends Plugin {
           historyMode: this.prefs.historyMode,
           ignore: this.prefs.ignore,
           message: message || undefined,
-          siteName: this.prefs.siteName,
+          ogBrand: this.prefs.ogBrand,
           server: this.prefs.server.replace(/\/+$/, ""),
         },
         (text) => notice.setMessage(text),
@@ -294,8 +295,8 @@ class SettingsTab extends PluginSettingTab {
       .addTextArea((t) => t.setValue(s.ignore).onChange((v) => ((s.ignore = v), save())));
 
     new Setting(containerEl)
-      .setName("Site name")
-      .setDesc("Shown on generated preview images.")
-      .addText((t) => t.setValue(s.siteName).onChange((v) => ((s.siteName = v), save())));
+      .setName("Preview image brand")
+      .setDesc("Shown at the top of generated og:image cards.")
+      .addText((t) => t.setValue(s.ogBrand).onChange((v) => ((s.ogBrand = v), save())));
   }
 }

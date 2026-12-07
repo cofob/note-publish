@@ -69,6 +69,7 @@ Environment:
 | `OIDC_ROLE`          | `publisher`                           |
 | `OIDC_ROLE_CLAIM`    | `resource_access.{client_id}.roles`   |
 | `SITE_NAME`          | `cofob share`                         |
+| `OG_BRAND`           | `cfb shr`                             |
 | `BIND`               | `0.0.0.0:8080`                        |
 | `DATABASE_PATH`      | `data/db.sqlite`                      |
 | `STORAGE`            | `fs` (or `s3`)                        |
