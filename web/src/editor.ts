@@ -1,6 +1,6 @@
 // Web editor: write a note with attachments and publish it as a new share or a new version.
 import { decrypt, deriveKeys, fromBase64Url, newSecret, type ShareKeys } from "./crypto";
-import { ogImage } from "./og";
+import { excerpt, ogImage } from "./og";
 import { isNote, publishVersion, type KeptFile, type Manifest, type Transport, type VersionFile } from "./publish";
 import { enhanceNote, fetchBytes, loadRender } from "./viewer";
 
@@ -209,7 +209,17 @@ export async function initEditor(form: HTMLFormElement) {
         )),
       );
       const kept = attachments.flatMap((a) => ("kept" in a ? [a.kept] : []));
-      const og = secret ? undefined : new Uint8Array(await ogImage(noteTitle, "", d.site ?? ""));
+      const og = secret
+        ? undefined
+        : new Uint8Array(
+            await ogImage({
+              eyebrow: d.site ?? "",
+              title: noteTitle,
+              description: excerpt(text.value),
+              footer: location.host,
+              font: await fetch("/assets/manrope.woff2").then((r) => r.arrayBuffer()).catch(() => undefined),
+            }),
+          );
       const res = await publishVersion(
         api,
         {
@@ -248,7 +258,7 @@ function showResult(link: string, version: number, newKey: boolean) {
   const result = $<HTMLElement>("np-result")!;
   result.innerHTML = `<aside class="cf-alert" data-tone="success"><div class="cf-stack">
 <p></p>
-<div class="cf-code-block" data-cf-copy-scope><button class="cf-button" data-variant="ghost" type="button" data-cf-copy-button>Copy</button><pre><code data-cf-copy-source></code></pre></div>
+<div class="cf-code-block" data-cf-copy-scope><div class="cf-code-block__toolbar"><span></span><button type="button" class="cf-code-copy" data-cf-copy-button><span data-cf-copy-label>Copy</span></button></div><pre class="cf-code-block__pre"><code data-cf-copy-source></code></pre></div>
 <p><a class="cf-link" target="_blank" rel="noreferrer">Open</a></p>
 </div></aside>`;
   result.querySelector("p")!.textContent =

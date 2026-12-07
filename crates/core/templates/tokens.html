@@ -9,7 +9,7 @@
 {% if let Some(t) = created %}
 <aside class="cf-alert" data-tone="success">
 <p>New token. Copy it now, it is shown only once:</p>
-<div class="cf-code-block" data-cf-copy-scope><button class="cf-button" data-variant="ghost" data-cf-copy-button type="button">Copy</button><pre><code data-cf-copy-source>{{ t }}</code></pre></div>
+<div class="cf-code-block" data-cf-copy-scope><div class="cf-code-block__toolbar"><span></span><button type="button" class="cf-code-copy" data-cf-copy-button><span data-cf-copy-label>Copy</span></button></div><pre class="cf-code-block__pre"><code data-cf-copy-source>{{ t }}</code></pre></div>
 </aside>
 {% endif %}
 <form method="post" action="/dashboard/tokens" class="np-form-row">

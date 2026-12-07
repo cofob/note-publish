@@ -183,11 +183,17 @@ export async function enhanceNote(root: HTMLElement) {
   for (const pre of root.querySelectorAll<HTMLPreElement>("pre:not(.diff)")) {
     const code = pre.querySelector("code");
     if (!code || code.classList.contains("language-mermaid")) continue;
+    // Same markup as the design system CodeBlock: toolbar with language and copy button.
+    const language = [...code.classList].find((c) => c.startsWith("language-"))?.slice(9) ?? "";
     code.setAttribute("data-cf-copy-source", "");
+    pre.classList.add("cf-code-block__pre");
+    pre.tabIndex = 0;
     const wrap = document.createElement("div");
     wrap.className = "cf-code-block";
     wrap.setAttribute("data-cf-copy-scope", "");
-    wrap.innerHTML = `<button class="cf-button" data-variant="ghost" type="button" data-cf-copy-button>Copy</button>`;
+    if (language) wrap.dataset.language = language;
+    wrap.innerHTML = `<div class="cf-code-block__toolbar"><span class="cf-code-block__language"></span><button type="button" class="cf-code-copy" data-cf-copy-button><span data-cf-copy-label>Copy</span></button></div>`;
+    wrap.querySelector(".cf-code-block__language")!.textContent = language;
     pre.replaceWith(wrap);
     wrap.append(pre);
   }

@@ -178,6 +178,7 @@ export default class NotePublish extends Plugin {
           ignore: this.prefs.ignore,
           message: message || undefined,
           siteName: this.prefs.siteName,
+          server: this.prefs.server.replace(/\/+$/, ""),
         },
         (text) => notice.setMessage(text),
       );

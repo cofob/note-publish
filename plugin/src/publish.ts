@@ -1,7 +1,7 @@
 // Publish a note or folder from the vault as a new version of its share.
-import { type App, Notice, TFile, type TFolder } from "obsidian";
+import { type App, Notice, requestUrl, TFile, type TFolder } from "obsidian";
 import { newSecret } from "../../web/src/crypto";
-import { ogImage } from "../../web/src/og";
+import { excerpt, ogImage } from "../../web/src/og";
 import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/publish";
 import type { Api, HistoryMode } from "./api";
 import { collect, ignoreMatcher } from "./collect";
@@ -21,6 +21,8 @@ export interface PublishOptions {
   ignore: string;
   message?: string;
   siteName: string;
+  /** Server URL; also used to load the card font. */
+  server: string;
 }
 
 const MIME: Record<string, string> = {
@@ -81,6 +83,23 @@ async function drawingSvg(app: App, drawing: TFile): Promise<Uint8Array<ArrayBuf
   return null;
 }
 
+/** Preview card: site and folder, title, beginning of the entry note, server host. */
+async function card(root: TFile | TFolder, title: string, files: SourceFile[], index: string, opts: PublishOptions) {
+  const notes = files.filter((f) => f.mime === "text/markdown").length;
+  const where = "extension" in root ? root.parent?.path : `${notes} notes`;
+  const text = new TextDecoder().decode(files.find((f) => f.path === index)?.data);
+  const font = await requestUrl(`${opts.server}/assets/manrope.woff2`)
+    .then((r) => r.arrayBuffer)
+    .catch(() => undefined);
+  return ogImage({
+    eyebrow: where && where !== "/" ? `${opts.siteName} · ${where}` : opts.siteName,
+    title,
+    description: excerpt(text),
+    footer: new URL(opts.server).host,
+    font,
+  });
+}
+
 export function shareUrl(server: string, state: ShareState) {
   return `${server}/s/${state.slug}${state.secret ? `#${state.secret}` : ""}`;
 }
@@ -119,10 +138,7 @@ export async function publish(
     files.push({ path, mime: "text/markdown", data: new TextEncoder().encode(text) });
   }
   const title = ("extension" in root ? root.basename : root.name).replace(/\.excalidraw$/i, "");
-  const subtitle = kind === "folder" ? `${files.length} files` : (root.parent?.path ?? "");
-  const og = state.secret
-    ? undefined
-    : new Uint8Array(await ogImage(title, subtitle === "/" ? "" : subtitle, opts.siteName));
+  const og = state.secret ? undefined : new Uint8Array(await card(root, title, files, collected.index, opts));
 
   const res = await publishVersion(
     api,
