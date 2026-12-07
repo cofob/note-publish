@@ -29,7 +29,7 @@ pub fn routes() -> Router<AppState> {
 /// Logged-in web user. Rejection redirects to the login page.
 pub struct WebUser(pub User);
 
-/// User authenticated by `Authorization: Bearer <api token>`.
+/// User authenticated by `Authorization: Bearer <api token>` or by the web session.
 pub struct ApiUser(pub User);
 
 /// Optional web user, never rejects.
@@ -86,12 +86,19 @@ impl FromRequestParts<AppState> for WebUser {
 impl FromRequestParts<AppState> for ApiUser {
     type Rejection = Error;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self> {
-        let token = parts
+        let bearer = parts
             .headers
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.strip_prefix("Bearer "))
-            .ok_or_else(|| Error::new(StatusCode::UNAUTHORIZED, "missing bearer token"))?;
+            .and_then(|v| v.strip_prefix("Bearer "));
+        // The web editor calls the API with its session cookie.
+        let Some(token) = bearer else {
+            check_origin(state, &parts.headers)?;
+            return session_user(state, &parts.headers)
+                .await?
+                .map(ApiUser)
+                .ok_or_else(|| Error::new(StatusCode::UNAUTHORIZED, "missing bearer token"));
+        };
         db::token_user(&*state.db, &sha256_hex(token.trim().as_bytes()))
             .await?
             .map(ApiUser)

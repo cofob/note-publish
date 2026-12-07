@@ -20,6 +20,7 @@ pub fn routes(max_upload: usize) -> Router<AppState> {
         .route("/api/shares/{id}", get(show).patch(update).delete(remove))
         .route("/api/shares/{id}/versions", get(versions).post(commit))
         .route("/api/shares/{id}/versions/prepare", post(prepare))
+        .route("/api/shares/{id}/versions/{n}/files", get(version_files))
         .route(
             "/api/shares/{id}/versions/{n}",
             axum::routing::delete(remove_version),
@@ -229,6 +230,18 @@ async fn commit(
     Ok(Json(
         json!({ "number": number, "url": format!("{}/s/{}", state.config.public_url, s.slug) }),
     ))
+}
+
+async fn version_files(
+    State(state): State<AppState>,
+    ApiUser(user): ApiUser,
+    Path((id, n)): Path<(i64, i64)>,
+) -> Result<Json<Vec<VersionFile>>> {
+    db::own_share(&*state.db, user.id, id).await?;
+    let v = db::version(&*state.db, id, n)
+        .await?
+        .ok_or_else(Error::not_found)?;
+    Ok(Json(db::version_files(&*state.db, v.id).await?))
 }
 
 async fn remove_version(

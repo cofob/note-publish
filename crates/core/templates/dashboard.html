@@ -4,9 +4,12 @@
 {% block actions %}{% include "_user_actions.html" %}{% endblock %}
 {% block main %}
 <div class="cf-stack">
+<div class="np-form-row np-heading-row">
 <h1 class="cf-heading" data-level="1">Your shares</h1>
+<a class="cf-button" data-variant="primary" href="/dashboard/new">New note</a>
+</div>
 {% if shares.is_empty() %}
-<div class="cf-empty-state">No shares yet. Publish a note from Obsidian with the note-publish plugin.</div>
+<div class="cf-empty-state">No shares yet. Write a <a class="cf-link" href="/dashboard/new">new note</a> or publish from Obsidian with the Note Publish plugin.</div>
 {% else %}
 <div class="cf-table-container" role="region" aria-label="Shares" tabindex="0">
 <table class="cf-table" data-header-tone="strong" data-striped="true">
@@ -24,21 +27,24 @@
 <td>{% if let Some(n) = s.latest %}{{ n }}{% else %}0{% endif %}</td>
 <td>{{ crate::page::date(s.updated_at) }}</td>
 <td>
-<form method="post" action="/dashboard/shares/{{ s.id }}" class="cf-inline np-share-form">
-<label class="cf-field">Link <input class="cf-input" name="slug" value="{{ s.slug }}" pattern="[A-Za-z0-9_\-]{3,64}" required></label>
-<label class="cf-field">History
-<select class="cf-select" name="history_mode">
+<form method="post" action="/dashboard/shares/{{ s.id }}" class="np-form-row">
+<div class="cf-field"><label class="cf-field__label" for="slug-{{ s.id }}">Link</label><input class="cf-input" id="slug-{{ s.id }}" name="slug" value="{{ s.slug }}" pattern="[A-Za-z0-9_\-]{3,64}" required></div>
+<div class="cf-field"><label class="cf-field__label" for="history-{{ s.id }}">History</label>
+<select class="cf-select" id="history-{{ s.id }}" name="history_mode">
 <option value="none" {% if s.history_mode == "none" %}selected{% endif %}>Hidden</option>
 <option value="list" {% if s.history_mode == "list" %}selected{% endif %}>Versions</option>
 <option value="diff" {% if s.history_mode == "diff" %}selected{% endif %}>Versions + diffs</option>
-</select></label>
+</select></div>
 <button class="cf-button" data-variant="secondary" type="submit">Save</button>
 </form>
 </td>
 <td>
+<div class="cf-inline">
+{% if s.kind == "note" %}<a class="cf-button" data-variant="secondary" href="/dashboard/shares/{{ s.id }}/edit">New version</a>{% endif %}
 <form method="post" action="/dashboard/shares/{{ s.id }}/delete" data-confirm="Delete this share and all its versions?">
 <button class="cf-button" data-variant="danger" type="submit">Delete</button>
 </form>
+</div>
 </td>
 </tr>
 {% endfor %}

@@ -32,3 +32,6 @@ if (note?.hasAttribute("data-encrypted") || diff) {
 } else if (note) {
   enhanceNote(note);
 }
+
+const editor = document.getElementById("np-editor");
+if (editor) import("./editor").then((m) => m.initEditor(editor as HTMLFormElement));

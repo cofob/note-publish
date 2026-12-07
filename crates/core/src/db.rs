@@ -395,6 +395,15 @@ pub async fn version_file(
     .await
 }
 
+pub async fn version_files(db: &dyn Sql, version_id: i64) -> Result<Vec<VersionFile>> {
+    all(
+        db,
+        "SELECT path, blob_hash, size, mime, role FROM version_files WHERE version_id = ?1",
+        vec![version_id.into()],
+    )
+    .await
+}
+
 pub async fn version_file_by_role(
     db: &dyn Sql,
     version_id: i64,

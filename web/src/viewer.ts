@@ -29,13 +29,13 @@ export function keepKeyInLinks(root: ParentNode, prefix?: string) {
   }
 }
 
-async function fetchBytes(url: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function fetchBytes(url: string): Promise<Uint8Array<ArrayBuffer>> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }
 
-async function loadRender() {
+export async function loadRender() {
   const wasm = await import("./wasm/note_publish_render.js");
   const { default: wasmUrl } = await import("./wasm/note_publish_render_bg.wasm" as string, {
     with: { type: "file" },

@@ -28,8 +28,12 @@
   margin-top: var(--cf-space-1);
 }
 
-.np-share-form {
-  align-items: end;
+/* A row of fields with the submit button aligned to the inputs. */
+.np-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--cf-space-3);
 }
 
 /* Note layout with an optional file tree. */
@@ -277,4 +281,34 @@
 
 .np-note .cf-code-block pre {
   margin: 0;
+}
+
+/* Web editor. */
+.np-editor {
+  max-width: 48rem;
+}
+
+.np-editor-text {
+  font-family: var(--cf-font-mono, ui-monospace, monospace);
+  min-height: 24rem;
+}
+
+.np-file-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.np-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cf-space-2);
+  padding-block: var(--cf-space-1);
+  border-bottom: 1px solid var(--cf-color-border);
+}
+
+.np-heading-row {
+  justify-content: space-between;
+  align-items: center;
 }

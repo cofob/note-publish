@@ -12,8 +12,8 @@
 <div class="cf-code-block" data-cf-copy-scope><button class="cf-button" data-variant="ghost" data-cf-copy-button type="button">Copy</button><pre><code data-cf-copy-source>{{ t }}</code></pre></div>
 </aside>
 {% endif %}
-<form method="post" action="/dashboard/tokens" class="cf-inline">
-<label class="cf-field">Name <input class="cf-input" name="name" placeholder="Laptop vault" required></label>
+<form method="post" action="/dashboard/tokens" class="np-form-row">
+<div class="cf-field"><label class="cf-field__label" for="token-name">Name</label><input class="cf-input" id="token-name" name="name" placeholder="Laptop vault" required></div>
 <button class="cf-button" data-variant="primary" type="submit">Create token</button>
 </form>
 {% if !tokens.is_empty() %}

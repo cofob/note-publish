@@ -17,7 +17,9 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/", get(index))
         .route("/dashboard", get(dashboard))
+        .route("/dashboard/new", get(new_note))
         .route("/dashboard/shares/{id}", post(update_share))
+        .route("/dashboard/shares/{id}/edit", get(edit_note))
         .route("/dashboard/shares/{id}/delete", post(delete_share))
         .route("/dashboard/tokens", get(tokens).post(create_token))
         .route("/dashboard/tokens/{id}/delete", post(delete_token))
@@ -153,4 +155,38 @@ async fn delete_token(
     check_origin(&state, &headers)?;
     db::delete_token(&*state.db, user.id, id).await?;
     Ok(Redirect::to("/dashboard/tokens").into_response())
+}
+
+#[derive(Template)]
+#[template(path = "editor.html")]
+struct EditorTpl<'a> {
+    site: &'a str,
+    user: Option<&'a User>,
+    share: Option<Share>,
+}
+
+async fn new_note(State(state): State<AppState>, WebUser(user): WebUser) -> Result<Response> {
+    page::render(EditorTpl {
+        site: &state.config.site_name,
+        user: Some(&user),
+        share: None,
+    })
+}
+
+async fn edit_note(
+    State(state): State<AppState>,
+    WebUser(user): WebUser,
+    Path(id): Path<i64>,
+) -> Result<Response> {
+    let share = db::own_share(&*state.db, user.id, id).await?;
+    if share.kind != "note" {
+        return Err(Error::bad_request(
+            "folders can only be published from Obsidian",
+        ));
+    }
+    page::render(EditorTpl {
+        site: &state.config.site_name,
+        user: Some(&user),
+        share: Some(share),
+    })
 }

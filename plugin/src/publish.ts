@@ -1,9 +1,10 @@
-// Build a version (manifest, files, og image), upload missing blobs and commit it.
+// Publish a note or folder from the vault as a new version of its share.
 import type { App, TFile, TFolder } from "obsidian";
-import { deriveKeys, encrypt, newSecret, sha256Hex, type ShareKeys } from "../../web/src/crypto";
-import { Api, type HistoryMode, type VersionFile } from "./api";
+import { newSecret } from "../../web/src/crypto";
+import { ogImage } from "../../web/src/og";
+import { publishVersion, type SourceFile } from "../../web/src/publish";
+import type { Api, HistoryMode } from "./api";
 import { collect, ignoreMatcher } from "./collect";
-import { ogImage } from "./og";
 
 export interface ShareState {
   id: number;
@@ -47,28 +48,6 @@ const MIME: Record<string, string> = {
 };
 
 const mimeOf = (f: TFile) => MIME[f.extension.toLowerCase()] ?? "application/octet-stream";
-const te = new TextEncoder();
-
-interface Upload {
-  file: VersionFile;
-  data: Uint8Array<ArrayBuffer>;
-}
-
-async function prepareFile(
-  keys: ShareKeys | null,
-  path: string,
-  role: VersionFile["role"],
-  mime: string,
-  plain: Uint8Array<ArrayBuffer>,
-): Promise<Upload> {
-  const data = keys ? await encrypt(keys, plain) : plain;
-  return { file: { path, sha256: await sha256Hex(data), size: data.byteLength, mime, role }, data };
-}
-
-/** Stable opaque id of a path in an encrypted share. */
-async function opaqueId(secret: string, path: string) {
-  return (await sha256Hex(te.encode(`${secret}\n${path}`))).slice(0, 24);
-}
 
 export function shareUrl(server: string, state: ShareState) {
   return `${server}/s/${state.slug}${state.secret ? `#${state.secret}` : ""}`;
@@ -89,39 +68,31 @@ export async function publish(
     const share = await api.createShare(kind, opts.encrypted, opts.historyMode);
     state = { id: share.id, slug: share.slug, kind, secret: opts.encrypted ? newSecret() : undefined, lastVersion: 0 };
   }
-  const keys = state.secret ? await deriveKeys(state.secret) : null;
 
-  const uploads: Upload[] = [];
-  const entries = [];
-  let i = 0;
+  const files: SourceFile[] = [];
   for (const [path, file] of collected.files) {
-    onProgress(`Reading ${++i}/${collected.files.size}: ${file.name}`);
-    const id = state.secret ? await opaqueId(state.secret, path) : path;
-    const plain = new Uint8Array(await app.vault.readBinary(file));
-    const up = await prepareFile(keys, id, file.extension.toLowerCase() === "md" ? "md" : "asset", mimeOf(file), plain);
-    uploads.push(up);
-    entries.push({ path, id, mime: mimeOf(file), size: file.stat.size });
+    onProgress(`Reading ${files.length + 1}/${collected.files.size}: ${file.name}`);
+    files.push({ path, mime: mimeOf(file), data: new Uint8Array(await app.vault.readBinary(file)) });
   }
-
   const title = "extension" in root ? root.basename : root.name;
-  const manifest = { title, index: collected.index, files: entries, links: collected.links };
-  uploads.push(
-    await prepareFile(keys, ".np/manifest.json", "manifest", "application/json", te.encode(JSON.stringify(manifest))),
-  );
-  if (!keys) {
-    const subtitle = kind === "folder" ? `${collected.files.size} files` : (root.parent?.path ?? "");
-    const png = new Uint8Array(await ogImage(title, subtitle === "/" ? "" : subtitle, opts.siteName));
-    uploads.push(await prepareFile(null, ".np/og.png", "og", "image/png", png));
-  }
+  const subtitle = kind === "folder" ? `${files.length} files` : (root.parent?.path ?? "");
+  const og = state.secret
+    ? undefined
+    : new Uint8Array(await ogImage(title, subtitle === "/" ? "" : subtitle, opts.siteName));
 
-  const files = uploads.map((u) => u.file);
-  const { missing } = await api.prepare(state.id, files);
-  const need = new Set(missing);
-  const toSend = uploads.filter((u) => need.delete(u.file.sha256));
-  for (const [n, u] of toSend.entries()) {
-    onProgress(`Uploading ${n + 1}/${toSend.length}`);
-    await api.upload(u.file.sha256, u.data.buffer);
-  }
-  const res = await api.commit(state.id, files, opts.message, keys ? undefined : title);
+  const res = await publishVersion(
+    api,
+    {
+      shareId: state.id,
+      secret: state.secret,
+      title,
+      index: collected.index,
+      links: collected.links,
+      files,
+      message: opts.message,
+      og,
+    },
+    onProgress,
+  );
   return { ...state, lastVersion: res.number };
 }

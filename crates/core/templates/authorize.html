@@ -8,7 +8,7 @@
 <h1 class="cf-heading" data-level="1">Connect Obsidian</h1>
 <p class="cf-text">The note-publish plugin asks for access to publish notes as <strong>{% if let Some(u) = user %}{{ u.name }}{% endif %}</strong>.</p>
 <input type="hidden" name="state" value="{{ state }}">
-<label class="cf-field">Device name <input class="cf-input" name="name" value="Obsidian"></label>
+<div class="cf-field"><label class="cf-field__label" for="device-name">Device name</label><input class="cf-input" id="device-name" name="name" value="Obsidian"></div>
 <div class="cf-inline">
 <button class="cf-button" data-variant="primary" type="submit">Authorize</button>
 <a class="cf-button" data-variant="ghost" href="/dashboard">Cancel</a>
