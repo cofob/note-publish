@@ -2,7 +2,7 @@
 import type { App, TFile, TFolder } from "obsidian";
 import { newSecret } from "../../web/src/crypto";
 import { ogImage } from "../../web/src/og";
-import { publishVersion, type SourceFile } from "../../web/src/publish";
+import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/publish";
 import type { Api, HistoryMode } from "./api";
 import { collect, ignoreMatcher } from "./collect";
 
@@ -69,11 +69,12 @@ export async function publish(
     state = { id: share.id, slug: share.slug, kind, secret: opts.encrypted ? newSecret() : undefined, lastVersion: 0 };
   }
 
-  const files: SourceFile[] = [];
-  for (const [path, file] of collected.files) {
-    onProgress(`Reading ${files.length + 1}/${collected.files.size}: ${file.name}`);
-    files.push({ path, mime: mimeOf(file), data: new Uint8Array(await app.vault.readBinary(file)) });
-  }
+  let read = 0;
+  const files: SourceFile[] = await pool([...collected.files], CONCURRENCY, async ([path, file]) => {
+    const data = new Uint8Array(await app.vault.readBinary(file));
+    onProgress(`Read ${++read}/${collected.files.size}`);
+    return { path, mime: mimeOf(file), data };
+  });
   const title = "extension" in root ? root.basename : root.name;
   const subtitle = kind === "folder" ? `${files.length} files` : (root.parent?.path ?? "");
   const og = state.secret

@@ -66,6 +66,23 @@ export interface VersionInput {
 
 const te = new TextEncoder();
 
+/** Parallel requests for uploads and file reads. */
+export const CONCURRENCY = 6;
+
+/** Map `items` with at most `limit` calls of `fn` running at once; results keep their order. */
+export async function pool<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i], i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 export const isNote = (path: string) => /\.md$/i.test(path);
 
 /** Stable opaque id of a path in an encrypted share. */
@@ -91,14 +108,15 @@ async function prepare(
 
 export async function publishVersion(t: Transport, v: VersionInput, onProgress: (text: string) => void = () => {}) {
   const keys = v.secret ? await deriveKeys(v.secret) : null;
-  const uploads: Upload[] = [];
-  const entries = (v.kept ?? []).map((k) => k.entry);
-  for (const [i, f] of v.files.entries()) {
-    onProgress(`Preparing ${i + 1}/${v.files.length}: ${f.path}`);
+  let prepared = 0;
+  const fresh = await pool(v.files, CONCURRENCY, async (f) => {
     const id = v.secret ? await opaqueId(v.secret, f.path) : f.path;
-    uploads.push(await prepare(keys, id, isNote(f.path) ? "md" : "asset", f.mime, f.data));
-    entries.push({ path: f.path, id, mime: f.mime, size: f.data.byteLength });
-  }
+    const upload = await prepare(keys, id, isNote(f.path) ? "md" : "asset", f.mime, f.data);
+    onProgress(`Prepared ${++prepared}/${v.files.length}`);
+    return { upload, entry: { path: f.path, id, mime: f.mime, size: f.data.byteLength } };
+  });
+  const uploads = fresh.map((f) => f.upload);
+  const entries = [...(v.kept ?? []).map((k) => k.entry), ...fresh.map((f) => f.entry)];
   const manifest: Manifest = { title: v.title, index: v.index, files: entries, links: v.links };
   const json = te.encode(JSON.stringify(manifest));
   uploads.push(await prepare(keys, ".np/manifest.json", "manifest", "application/json", json));
@@ -108,9 +126,10 @@ export async function publishVersion(t: Transport, v: VersionInput, onProgress: 
   const { missing } = await t.prepare(v.shareId, files);
   const need = new Set(missing);
   const toSend = uploads.filter((u) => need.delete(u.file.sha256));
-  for (const [i, u] of toSend.entries()) {
-    onProgress(`Uploading ${i + 1}/${toSend.length}`);
+  let sent = 0;
+  await pool(toSend, CONCURRENCY, async (u) => {
     await t.upload(u.file.sha256, u.data.buffer);
-  }
+    onProgress(`Uploaded ${++sent}/${toSend.length}`);
+  });
   return t.commit(v.shareId, files, v.message, keys ? undefined : v.title);
 }

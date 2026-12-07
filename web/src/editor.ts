@@ -202,11 +202,12 @@ export async function initEditor(form: HTMLFormElement) {
       const index = indexPath();
       const noteTitle = title.value.trim() || "Note";
       const files = [{ path: index, mime: "text/markdown", data: te.encode(text.value) }];
-      for (const a of attachments) {
-        if ("file" in a) {
-          files.push({ path: a.path, mime: mimeOf(a), data: new Uint8Array(await a.file.arrayBuffer()) });
-        }
-      }
+      const local = attachments.flatMap((a) => ("file" in a ? [a] : []));
+      files.push(
+        ...(await Promise.all(
+          local.map(async (a) => ({ path: a.path, mime: mimeOf(a), data: new Uint8Array(await a.file.arrayBuffer()) })),
+        )),
+      );
       const kept = attachments.flatMap((a) => ("kept" in a ? [a.kept] : []));
       const og = secret ? undefined : new Uint8Array(await ogImage(noteTitle, "", d.site ?? ""));
       const res = await publishVersion(
