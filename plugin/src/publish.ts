@@ -1,5 +1,5 @@
 // Publish a note or folder from the vault as a new version of its share.
-import type { App, TFile, TFolder } from "obsidian";
+import { type App, Notice, TFile, type TFolder } from "obsidian";
 import { newSecret } from "../../web/src/crypto";
 import { ogImage } from "../../web/src/og";
 import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/publish";
@@ -49,6 +49,38 @@ const MIME: Record<string, string> = {
 
 const mimeOf = (f: TFile) => MIME[f.extension.toLowerCase()] ?? "application/octet-stream";
 
+/** The part of the Excalidraw plugin API (ExcalidrawAutomate) used here. */
+interface ExcalidrawAutomate {
+  getAPI(): ExcalidrawAutomate;
+  getExportSettings(withBackground: boolean, withTheme: boolean): unknown;
+  createSVG(path: string, embedFont: boolean, settings: unknown, loader?: unknown, theme?: string, padding?: number): Promise<SVGSVGElement>;
+  destroy?(): void;
+}
+
+/**
+ * Render a drawing to a self-contained SVG (fonts and embedded images included) with the
+ * Excalidraw plugin. Without the plugin, use the SVG that its auto-export put next to the drawing.
+ */
+async function drawingSvg(app: App, drawing: TFile): Promise<Uint8Array<ArrayBuffer> | null> {
+  const plugins = (app as unknown as { plugins?: { getPlugin(id: string): { ea?: ExcalidrawAutomate } | null } }).plugins;
+  const ea = plugins?.getPlugin("obsidian-excalidraw-plugin")?.ea?.getAPI();
+  if (ea) {
+    try {
+      const svg = await ea.createSVG(drawing.path, true, ea.getExportSettings(true, true), undefined, "light", 10);
+      return new TextEncoder().encode(new XMLSerializer().serializeToString(svg));
+    } finally {
+      ea.destroy?.();
+    }
+  }
+  const dir = drawing.parent?.path === "/" ? "" : `${drawing.parent?.path}/`;
+  const base = drawing.basename.replace(/\.excalidraw$/i, "");
+  for (const name of [`${drawing.basename}.svg`, `${base}.svg`]) {
+    const exported = app.vault.getAbstractFileByPath(dir + name);
+    if (exported instanceof TFile) return new Uint8Array(await app.vault.readBinary(exported));
+  }
+  return null;
+}
+
 export function shareUrl(server: string, state: ShareState) {
   return `${server}/s/${state.slug}${state.secret ? `#${state.secret}` : ""}`;
 }
@@ -75,7 +107,18 @@ export async function publish(
     onProgress(`Read ${++read}/${collected.files.size}`);
     return { path, mime: mimeOf(file), data };
   });
-  const title = "extension" in root ? root.basename : root.name;
+  // Excalidraw renders one drawing at a time.
+  for (const [path, drawing] of collected.drawings) {
+    onProgress(`Rendering drawing ${drawing.basename}`);
+    const data = await drawingSvg(app, drawing);
+    if (data) files.push({ path, mime: "image/svg+xml", data });
+    else new Notice(`Skipped ${drawing.path}: enable the Excalidraw plugin or its SVG auto-export`);
+  }
+  if (collected.generated) {
+    const { path, text } = collected.generated;
+    files.push({ path, mime: "text/markdown", data: new TextEncoder().encode(text) });
+  }
+  const title = ("extension" in root ? root.basename : root.name).replace(/\.excalidraw$/i, "");
   const subtitle = kind === "folder" ? `${files.length} files` : (root.parent?.path ?? "");
   const og = state.secret
     ? undefined

@@ -88,6 +88,9 @@ Copy `plugin/dist/main.js`, `manifest.json` and `styles.css` to
 `<vault>/.obsidian/plugins/note-publish/`, then enable **Note Publish** in Community plugins.
 In the plugin settings, click **Log in**.
 
+Excalidraw drawings are published as SVG rendered by the Excalidraw plugin (with fonts and embedded
+images). Without that plugin, the SVG from its auto-export next to the drawing is used.
+
 ## License
 
 [cofob.dev License](https://cofob.dev/license/). See `LICENSE`.

@@ -143,6 +143,11 @@
   border-radius: var(--cf-radius-md);
 }
 
+/* Excalidraw drawings are exported in the light theme; dark mode inverts them like Excalidraw does. */
+:root[data-theme="dark"] .np-note img.excalidraw {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
 .np-note audio {
   width: 100%;
 }

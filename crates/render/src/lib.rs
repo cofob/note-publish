@@ -383,7 +383,15 @@ fn embed_html(base: &str, f: &FileEntry, label: &str, url: &str) -> String {
     let kind = f.mime.split('/').next().unwrap_or("");
     match kind {
         "image" => {
-            format!("<img src=\"{src}\" data-asset=\"{id}\" alt=\"{name}\" loading=\"lazy\"{dims}>")
+            // Drawings rendered from Excalidraw get its dark-mode treatment in CSS.
+            let class = if f.path.ends_with(".excalidraw.svg") {
+                " class=\"excalidraw\""
+            } else {
+                ""
+            };
+            format!(
+                "<img{class} src=\"{src}\" data-asset=\"{id}\" alt=\"{name}\" loading=\"lazy\"{dims}>"
+            )
         }
         "video" => format!(
             "<video src=\"{src}\" data-asset=\"{id}\" controls preload=\"metadata\"{dims}></video>"

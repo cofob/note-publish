@@ -11,6 +11,7 @@ import {
   TFolder,
 } from "obsidian";
 import { Api, type HistoryMode } from "./api";
+import { isDrawing } from "./collect";
 import { prompt, ShareSettingsModal, VersionsModal } from "./modals";
 import { publish, shareUrl, type ShareState } from "./publish";
 
@@ -60,7 +61,7 @@ export default class NotePublish extends Plugin {
 
     const active = (check: boolean, run: (f: TFile) => unknown) => {
       const file = this.app.workspace.getActiveFile();
-      if (!file || file.extension !== "md") return false;
+      if (!file || !(file.extension === "md" || isDrawing(this.app, file))) return false;
       if (!check) run(file);
       return true;
     };
@@ -124,7 +125,8 @@ export default class NotePublish extends Plugin {
   }
 
   private fileMenu(menu: Menu, file: TAbstractFile) {
-    if (!(file instanceof TFolder) && !(file instanceof TFile && file.extension === "md")) return;
+    const publishable = file instanceof TFile && (file.extension === "md" || isDrawing(this.app, file));
+    if (!(file instanceof TFolder) && !publishable) return;
     const state = this.prefs.shares[file.path];
     menu.addItem((i) =>
       i

@@ -77,6 +77,29 @@ fn obsidian_syntax() {
 }
 
 #[test]
+fn excalidraw_drawing() {
+    let mut m = manifest();
+    m.files.push(FileEntry {
+        path: "D.excalidraw.svg".into(),
+        id: "D.excalidraw.svg".into(),
+        mime: "image/svg+xml".into(),
+        size: 0,
+    });
+    m.links
+        .get_mut("Index.md")
+        .unwrap()
+        .insert("D.excalidraw".into(), "D.excalidraw.svg".into());
+    let h = render_note(&m, "/s/x", "Index.md", &|_| {
+        Some("![[D.excalidraw|400]]".into())
+    });
+    assert!(
+        h.contains(r#"<img class="excalidraw" src="/s/x/-/f/D.excalidraw.svg""#)
+            && h.contains(r#"width="400""#),
+        "{h}"
+    );
+}
+
+#[test]
 fn wraps_tables() {
     let h = render("| a | b |\n|---|---|\n| 1 | 2 |");
     assert!(
