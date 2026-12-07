@@ -13,7 +13,7 @@ mod api;
 mod auth;
 mod dash;
 pub mod db;
-mod page;
+pub mod page;
 mod view;
 
 pub use note_publish_render as render;
@@ -222,4 +222,120 @@ pub fn random_token(bytes: usize) -> String {
 pub fn sha256_hex(data: &[u8]) -> String {
     use sha2::Digest;
     hex::encode(sha2::Sha256::digest(data))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use tower::ServiceExt;
+
+    /// Every dependency fails, as when the database is down.
+    struct Down;
+
+    #[async_trait::async_trait]
+    impl Sql for Down {
+        async fn query(&self, _: &str, _: Vec<Param>) -> Result<Vec<Value>> {
+            Err(Error::internal("db down"))
+        }
+        async fn execute(&self, _: &str, _: Vec<Param>) -> Result<u64> {
+            Err(Error::internal("db down"))
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl BlobStore for Down {
+        async fn put(&self, _: &str, _: Bytes) -> Result<()> {
+            Err(Error::internal("down"))
+        }
+        async fn get(&self, _: &str, _: Option<(u64, Option<u64>)>) -> Result<Option<Blob>> {
+            Err(Error::internal("down"))
+        }
+        async fn delete(&self, _: &str) -> Result<()> {
+            Err(Error::internal("down"))
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Http for Down {
+        async fn get_json(&self, _: &str) -> Result<Value> {
+            Err(Error::internal("down"))
+        }
+        async fn post_form(&self, _: &str, _: &[(&str, &str)]) -> Result<Value> {
+            Err(Error::internal("down"))
+        }
+    }
+
+    fn app() -> Router {
+        let config = Config::from_env(|k| match k {
+            "PUBLIC_URL" => Some("http://test".into()),
+            "OIDC_ISSUER" | "OIDC_CLIENT_ID" | "OIDC_CLIENT_SECRET" => Some("x".into()),
+            _ => None,
+        })
+        .expect("config");
+        router(AppState {
+            db: Arc::new(Down),
+            blobs: Arc::new(Down),
+            http: Arc::new(Down),
+            config: Arc::new(config),
+        })
+    }
+
+    async fn get(path: &str, accept: &str) -> (StatusCode, String, String) {
+        let req = Request::get(path)
+            .header(header::ACCEPT, accept)
+            .body(Body::empty())
+            .expect("request");
+        let res = app().oneshot(req).await.expect("response");
+        let kind = res
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_string();
+        let status = res.status();
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .expect("body");
+        (status, kind, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[tokio::test]
+    async fn server_error_page_for_browsers() {
+        let (status, kind, body) = get("/s/abc", "text/html").await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(kind.starts_with("text/html"), "{kind}");
+        assert!(
+            body.contains("Something went wrong") && !body.contains("db down"),
+            "{body}"
+        );
+    }
+
+    #[tokio::test]
+    async fn json_for_scripts_and_api() {
+        let (status, kind, _) = get("/s/abc", "*/*").await;
+        assert_eq!(
+            (status, kind.as_str()),
+            (StatusCode::INTERNAL_SERVER_ERROR, "application/json")
+        );
+        let (status, kind, _) = get("/api/shares", "text/html").await;
+        assert_eq!(
+            (status, kind.as_str()),
+            (StatusCode::UNAUTHORIZED, "application/json")
+        );
+    }
+
+    #[tokio::test]
+    async fn not_found_and_rejections_as_pages() {
+        let (status, _, body) = get("/nope", "text/html").await;
+        assert!(status == StatusCode::NOT_FOUND && body.contains("Page not found"));
+        // axum's own rejections (here 405 with an empty body) also become a page.
+        let (status, kind, body) = get("/logout", "text/html").await;
+        assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+        assert!(
+            kind.starts_with("text/html") && body.contains("Error"),
+            "{body}"
+        );
+    }
 }

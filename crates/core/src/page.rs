@@ -77,7 +77,42 @@ struct ErrorTpl<'a> {
     message: &'a str,
 }
 
-/// Turn JSON errors into an HTML page for browser navigation. API calls keep JSON.
+/// Error page in the site layout. Server errors get a generic text, not internal details.
+pub fn error_page(site: &str, status: axum::http::StatusCode, detail: &str) -> Response {
+    let (title, message) = match status.as_u16() {
+        404 => (
+            "Page not found",
+            "This page does not exist or the share was removed.",
+        ),
+        401 => ("Sign in required", "Log in to continue."),
+        403 => ("Access denied", detail),
+        413 => (
+            "File is too large",
+            "The upload is larger than the server accepts.",
+        ),
+        400..=499 => ("Something is wrong with the request", detail),
+        _ => (
+            "Something went wrong",
+            "The server could not handle this request. Try again later.",
+        ),
+    };
+    let tpl = ErrorTpl {
+        site,
+        status: status.as_u16(),
+        title,
+        message,
+    };
+    match render(tpl) {
+        Ok(mut page) => {
+            *page.status_mut() = status;
+            page
+        }
+        Err(_) => (status, title.to_string()).into_response(),
+    }
+}
+
+/// Turn error responses (JSON from handlers, plain text from axum rejections) into an error
+/// page for browser navigation. API calls and fetches by scripts keep the original response.
 pub async fn html_errors(
     axum::extract::State(state): axum::extract::State<crate::AppState>,
     req: axum::extract::Request,
@@ -91,11 +126,11 @@ pub async fn html_errors(
             .is_some_and(|v| v.contains("text/html"));
     let res = next.run(req).await;
     let status = res.status();
-    let is_json = res
+    let is_html = res
         .headers()
         .get(header::CONTENT_TYPE)
-        .is_some_and(|v| v.as_bytes().starts_with(b"application/json"));
-    if !wants_html || !is_json || !(status.is_client_error() || status.is_server_error()) {
+        .is_some_and(|v| v.as_bytes().starts_with(b"text/html"));
+    if !wants_html || is_html || !(status.is_client_error() || status.is_server_error()) {
         return res;
     }
     let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
@@ -104,32 +139,6 @@ pub async fn html_errors(
     let detail = serde_json::from_slice::<serde_json::Value>(&body)
         .ok()
         .and_then(|v| v["error"].as_str().map(String::from))
-        .unwrap_or_default();
-    let (title, message) = match status.as_u16() {
-        404 => (
-            "Page not found",
-            "This page does not exist or the share was removed.".to_string(),
-        ),
-        401 => ("Sign in required", "Log in to continue.".to_string()),
-        403 => ("Access denied", detail),
-        400..=499 => ("Something is wrong with the request", detail),
-        // Do not show internal details.
-        _ => (
-            "Something went wrong",
-            "The server could not handle this request. Try again later.".to_string(),
-        ),
-    };
-    let tpl = ErrorTpl {
-        site: &state.config.site_name,
-        status: status.as_u16(),
-        title,
-        message: &message,
-    };
-    match render(tpl) {
-        Ok(mut page) => {
-            *page.status_mut() = status;
-            page
-        }
-        Err(e) => e.into_response(),
-    }
+        .unwrap_or_else(|| String::from_utf8_lossy(&body).chars().take(300).collect());
+    error_page(&state.config.site_name, status, detail.trim())
 }

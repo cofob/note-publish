@@ -171,7 +171,18 @@ async fn fetch(
     env: Env,
     _ctx: Context,
 ) -> worker::Result<axum::http::Response<axum::body::Body>> {
-    Ok(router(state(&env)?).call(req).await?)
+    match state(&env) {
+        Ok(state) => Ok(router(state).call(req).await?),
+        Err(e) => {
+            log(&format!("setup failed: {e}"));
+            let page = note_publish_core::page::error_page(
+                "cofob share",
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "",
+            );
+            Ok(page)
+        }
+    }
 }
 
 #[event(scheduled)]
