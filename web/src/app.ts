@@ -1,6 +1,6 @@
 // Entry point for every page: design system controllers and small page behaviours.
 import { initDesignSystem } from "@cofob2/design-system-css";
-import { enhanceNote, initEncrypted, keepKeyInLinks } from "./viewer";
+import { enhanceNote, initDownloads, initEncrypted, keepKeyInLinks, plainFiles } from "./viewer";
 
 const designSystem = initDesignSystem(document);
 window.addEventListener("pagehide", () => designSystem.destroy(), { once: true });
@@ -34,6 +34,7 @@ if (note?.hasAttribute("data-encrypted") || diff) {
   });
 } else if (note) {
   enhanceNote(note);
+  initDownloads(plainFiles(note.dataset.base!), note.dataset.noteId!);
 }
 
 const editor = document.getElementById("np-editor");

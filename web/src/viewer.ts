@@ -1,6 +1,7 @@
 // Share viewer: decryption of encrypted shares and progressive enhancement of rendered notes.
 import { tokenizeBashCommand } from "@cofob2/design-system-css";
 import { decrypt, deriveKeys, type ShareKeys } from "./crypto";
+import { CONCURRENCY, isNote, pool } from "./publish";
 
 interface FileEntry {
   path: string;
@@ -93,6 +94,10 @@ export async function initEncrypted() {
   document.title = `${title} · ${document.title.split(" · ").pop()}`;
   buildTree(m, base, entry.path);
   await decryptAssets(keys, base, m, article);
+  initDownloads(
+    async () => ({ manifest: m, read: async (f) => decrypt(keys, await fetchBytes(fileUrl(base, f.id))) }),
+    entry.id,
+  );
   keepKeyInLinks(document, base.replace(/\/-\/v\/\d+$/, ""));
   enhanceNote(article);
 }
@@ -267,4 +272,61 @@ async function highlight(root: HTMLElement) {
       if (result.relevance >= 7) code.innerHTML = result.value;
     }
   }
+}
+
+const fileUrl = (base: string, id: string) => `${base}/-/f/${id.split("/").map(encodeURIComponent).join("/")}`;
+
+/** Files of the shown version: the manifest and a reader that returns plain bytes. */
+type ShareFiles = () => Promise<{ manifest: Manifest; read: (f: FileEntry) => Promise<Uint8Array<ArrayBuffer>> }>;
+
+/** Files of a plain share, loaded on first use. */
+export function plainFiles(base: string): ShareFiles {
+  return async () => ({
+    manifest: JSON.parse(td.decode(await fetchBytes(`${base}/-/manifest`))),
+    read: (f) => fetchBytes(fileUrl(base, f.id)),
+  });
+}
+
+function save(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
+const safeName = (name: string) => name.replace(/[\\/:*?"<>|]/g, "-").trim() || "note";
+
+/** "Download .md" saves the shown note; "Download .zip" saves every file of the share. */
+export function initDownloads(load: ShareFiles, noteId: string) {
+  const box = document.getElementById("np-downloads");
+  if (!box) return;
+  box.hidden = false;
+  box.addEventListener("click", async (e) => {
+    const button = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-download]");
+    if (!button || button.disabled) return;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = "Preparing…";
+    try {
+      const { manifest, read } = await load();
+      if (button.dataset.download === "md") {
+        const entry = manifest.files.find((f) => f.id === noteId);
+        if (!entry) throw new Error("note not found");
+        save(new Blob([await read(entry)], { type: "text/markdown" }), safeName(entry.path.split("/").pop()!));
+      } else {
+        const { zipSync } = await import("fflate");
+        const files = await pool(manifest.files, CONCURRENCY, async (f) => [f.path, await read(f)] as const);
+        // Text compresses well; media is already compressed, so it is stored.
+        const zip = zipSync(Object.fromEntries(files.map(([path, data]) => [path, [data, { level: isNote(path) ? 6 : 0 }]])));
+        save(new Blob([zip], { type: "application/zip" }), `${safeName(manifest.title)}.zip`);
+      }
+      button.textContent = label;
+    } catch (err) {
+      console.error(err);
+      button.textContent = "Download failed";
+    } finally {
+      button.disabled = false;
+    }
+  });
 }

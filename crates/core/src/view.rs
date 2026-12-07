@@ -340,6 +340,8 @@ struct NoteTpl<'a> {
     pinned: bool,
     history: &'a str,
     encrypted: bool,
+    /// Storage id of the shown note (plain shares; encrypted pages find it in the browser).
+    note_id: String,
 }
 
 async fn note_page(state: &AppState, ctx: &Ctx, path: &str, has_og: bool) -> Result<Response> {
@@ -392,6 +394,7 @@ async fn note_page(state: &AppState, ctx: &Ctx, path: &str, has_og: bool) -> Res
         pinned: ctx.pinned,
         history: &ctx.share.history_mode,
         encrypted: false,
+        note_id: entry.id.clone(),
     })
 }
 
@@ -416,6 +419,7 @@ fn encrypted_page(state: &AppState, ctx: &Ctx) -> Result<Response> {
         pinned: ctx.pinned,
         history: &ctx.share.history_mode,
         encrypted: true,
+        note_id: String::new(),
     })
 }
 

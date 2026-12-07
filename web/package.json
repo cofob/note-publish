@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@cofob2/design-system-css": "*",
+    "fflate": "^0.8.4",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.22",
     "mermaid": "^11.12.0"
