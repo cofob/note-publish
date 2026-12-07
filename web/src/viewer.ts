@@ -1,4 +1,5 @@
 // Share viewer: decryption of encrypted shares and progressive enhancement of rendered notes.
+import { tokenizeBashCommand } from "@cofob2/design-system-css";
 import { decrypt, deriveKeys, type ShareKeys } from "./crypto";
 
 interface FileEntry {
@@ -225,9 +226,45 @@ export async function enhanceNote(root: HTMLElement) {
     await mermaid.run({ nodes });
   }
 
-  const code = root.querySelectorAll<HTMLElement>("pre code[class*='language-']");
-  if (code.length) {
-    const { default: hljs } = await import("highlight.js/lib/common");
-    for (const el of code) hljs.highlightElement(el);
+  await highlight(root);
+}
+
+const SHELL = new Set(["bash", "sh", "shell", "zsh", "fish", "console", "terminal", "shellscript"]);
+
+/**
+ * Syntax highlighting in the design system palette. Shell code uses the design system Bash
+ * tokenizer (`.cf-syntax-token`); other languages use highlight.js, auto-detected when the
+ * block has no language.
+ */
+async function highlight(root: HTMLElement) {
+  const blocks = [...root.querySelectorAll<HTMLElement>(".cf-code-block code")];
+  const rest: HTMLElement[] = [];
+  for (const code of blocks) {
+    const language = [...code.classList].find((c) => c.startsWith("language-"))?.slice(9);
+    if (!language || !SHELL.has(language)) {
+      rest.push(code);
+      continue;
+    }
+    code.replaceChildren(
+      ...tokenizeBashCommand(code.textContent ?? "").map((t) => {
+        if (t.kind === "plain") return document.createTextNode(t.value);
+        const span = document.createElement("span");
+        span.className = "cf-syntax-token";
+        span.dataset.token = t.kind;
+        span.textContent = t.value;
+        return span;
+      }),
+    );
+  }
+  if (!rest.length) return;
+  const { default: hljs } = await import("highlight.js/lib/common");
+  for (const code of rest) {
+    const language = [...code.classList].find((c) => c.startsWith("language-"))?.slice(9);
+    if (language && hljs.getLanguage(language)) {
+      hljs.highlightElement(code);
+    } else if (!language) {
+      const result = hljs.highlightAuto(code.textContent ?? "");
+      if (result.relevance >= 7) code.innerHTML = result.value;
+    }
   }
 }

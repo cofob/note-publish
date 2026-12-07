@@ -143,8 +143,9 @@
   border-radius: var(--cf-radius-md);
 }
 
-/* Excalidraw drawings are exported in the light theme; dark mode inverts them like Excalidraw does. */
-:root[data-theme="dark"] .np-note img.excalidraw {
+/* Excalidraw and Ink drawings are dark on light; dark mode inverts them like Excalidraw does. */
+:root[data-theme="dark"] .np-note img.excalidraw,
+:root[data-theme="dark"] .np-note img.ink {
   filter: invert(93%) hue-rotate(180deg);
 }
 
@@ -266,35 +267,58 @@
   --callout: var(--cf-color-text-muted);
 }
 
-/* Syntax highlighting (highlight.js classes) with design tokens. */
+/* highlight.js classes mapped onto the design system `.cf-syntax-token` palette. */
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-built_in {
   color: var(--cf-color-accent);
+  font-weight: var(--cf-font-weight-semibold);
 }
 
 .hljs-string,
-.hljs-attr,
-.hljs-template-tag {
+.hljs-regexp,
+.hljs-template-tag,
+.hljs-symbol {
   color: var(--cf-color-success);
 }
 
 .hljs-number,
 .hljs-literal,
-.hljs-type {
+.hljs-attr,
+.hljs-attribute {
   color: var(--cf-color-warning);
+}
+
+.hljs-variable,
+.hljs-template-variable,
+.hljs-params,
+.hljs-subst {
+  color: var(--cf-color-danger);
+}
+
+.hljs-operator,
+.hljs-punctuation {
+  color: var(--cf-color-accent-hover);
 }
 
 .hljs-comment,
 .hljs-quote {
-  color: var(--cf-color-text-subtle);
+  color: var(--cf-color-text-muted);
   font-style: italic;
 }
 
 .hljs-title,
 .hljs-function,
-.hljs-section {
+.hljs-section,
+.hljs-type,
+.hljs-class {
   color: var(--cf-color-info);
+}
+
+.hljs-meta,
+.hljs-tag,
+.hljs-name {
+  color: var(--cf-color-text-subtle);
 }
 
 /* Version diffs. */
@@ -322,6 +346,10 @@
 
 .diff-hunk {
   color: var(--cf-color-text-subtle);
+}
+
+.np-note .cf-code-block {
+  margin-block: var(--cf-space-4);
 }
 
 /* The code block frame comes from .cf-code-block; the inner pre has none. */
