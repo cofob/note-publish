@@ -100,6 +100,31 @@ fn excalidraw_drawing() {
 }
 
 #[test]
+fn ink_embed() {
+    let mut m = manifest();
+    m.files.push(FileEntry {
+        path: "Ink/Writing/a.ink.svg".into(),
+        id: "Ink/Writing/a.ink.svg".into(),
+        mime: "image/svg+xml".into(),
+        size: 0,
+    });
+    m.links.get_mut("Index.md").unwrap().insert(
+        "Ink/Writing/a.ink.svg".into(),
+        "Ink/Writing/a.ink.svg".into(),
+    );
+    let md = " ![InkWriting](<Ink/Writing/a.ink.svg>) [Edit Writing](https://youtu.be/2arL1jh8ihA?type=inkWriting)";
+    let h = render_note(&m, "/s/x", "Index.md", &|_| Some(md.into()));
+    assert!(
+        h.contains(r#"<img class="ink" src="/s/x/-/f/Ink/Writing/a.ink.svg""#),
+        "{h}"
+    );
+    assert!(
+        !h.contains("Edit Writing") && !h.contains("youtu.be"),
+        "{h}"
+    );
+}
+
+#[test]
 fn wraps_tables() {
     let h = render("| a | b |\n|---|---|\n| 1 | 2 |");
     assert!(

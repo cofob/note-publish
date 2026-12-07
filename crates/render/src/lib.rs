@@ -262,6 +262,8 @@ fn wrap_tables(html: &str) -> String {
 }
 
 /// Resolve relative `[x](file)` and `![x](file)` against the share, like wikilinks.
+const INK_EDIT_URL: &str = "https://youtu.be/2arL1jh8ihA";
+
 fn rewrite_md_links<'a>(
     m: &Manifest,
     base: &str,
@@ -279,6 +281,11 @@ fn rewrite_md_links<'a>(
             NodeValue::Image(ref l) => (l.url.clone(), true),
             _ => continue,
         };
+        // The Ink plugin puts an "Edit Writing/Drawing" link with a placeholder URL after embeds.
+        if !image && url.starts_with(INK_EDIT_URL) {
+            node.detach();
+            continue;
+        }
         if url.is_empty() || url.starts_with(['/', '#']) || url.contains(':') {
             continue;
         }
@@ -383,9 +390,11 @@ fn embed_html(base: &str, f: &FileEntry, label: &str, url: &str) -> String {
     let kind = f.mime.split('/').next().unwrap_or("");
     match kind {
         "image" => {
-            // Drawings rendered from Excalidraw get its dark-mode treatment in CSS.
+            // Drawings from Excalidraw and Ink get a dark-mode treatment in CSS.
             let class = if f.path.ends_with(".excalidraw.svg") {
                 " class=\"excalidraw\""
+            } else if f.path.ends_with(".ink.svg") {
+                " class=\"ink\""
             } else {
                 ""
             };
