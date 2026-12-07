@@ -25,7 +25,7 @@ crons = ["17 * * * *"]
 [vars]
 PUBLIC_URL = "https://note.cofob.dev"
 SITE_NAME = "cofob share"
-OIDC_ISSUER = "https://auth.cofob.dev/realms/master"
+OIDC_ISSUER = "https://auth.cofob.dev/realms/public"
 OIDC_CLIENT_ID = "note-publish"
 OIDC_ROLE = "publisher"
 # Secret: wrangler secret put OIDC_CLIENT_SECRET
