@@ -128,6 +128,11 @@ pub fn router(state: AppState) -> Router {
         .merge(dash::routes())
         .merge(api::routes(state.config.max_upload_bytes))
         .merge(view::routes())
+        .fallback(|| async { Error::not_found() })
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            page::html_errors,
+        ))
         .with_state(state)
 }
 

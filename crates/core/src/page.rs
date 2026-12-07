@@ -67,3 +67,69 @@ mod tests {
         assert_eq!(super::date(1_800_000_000), "2027-01-15 08:00 UTC");
     }
 }
+
+#[derive(askama::Template)]
+#[template(path = "error.html")]
+struct ErrorTpl<'a> {
+    site: &'a str,
+    status: u16,
+    title: &'a str,
+    message: &'a str,
+}
+
+/// Turn JSON errors into an HTML page for browser navigation. API calls keep JSON.
+pub async fn html_errors(
+    axum::extract::State(state): axum::extract::State<crate::AppState>,
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let wants_html = !req.uri().path().starts_with("/api/")
+        && req
+            .headers()
+            .get(header::ACCEPT)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.contains("text/html"));
+    let res = next.run(req).await;
+    let status = res.status();
+    let is_json = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"application/json"));
+    if !wants_html || !is_json || !(status.is_client_error() || status.is_server_error()) {
+        return res;
+    }
+    let body = axum::body::to_bytes(res.into_body(), 64 * 1024)
+        .await
+        .unwrap_or_default();
+    let detail = serde_json::from_slice::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| v["error"].as_str().map(String::from))
+        .unwrap_or_default();
+    let (title, message) = match status.as_u16() {
+        404 => (
+            "Page not found",
+            "This page does not exist or the share was removed.".to_string(),
+        ),
+        401 => ("Sign in required", "Log in to continue.".to_string()),
+        403 => ("Access denied", detail),
+        400..=499 => ("Something is wrong with the request", detail),
+        // Do not show internal details.
+        _ => (
+            "Something went wrong",
+            "The server could not handle this request. Try again later.".to_string(),
+        ),
+    };
+    let tpl = ErrorTpl {
+        site: &state.config.site_name,
+        status: status.as_u16(),
+        title,
+        message: &message,
+    };
+    match render(tpl) {
+        Ok(mut page) => {
+            *page.status_mut() = status;
+            page
+        }
+        Err(e) => e.into_response(),
+    }
+}

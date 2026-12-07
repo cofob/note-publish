@@ -388,3 +388,8 @@
   justify-content: space-between;
   align-items: center;
 }
+
+/* Error page: the badge keeps its own width inside the stack. */
+.np-error .cf-badge {
+  align-self: flex-start;
+}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ site }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block main %}
+<section class="cf-section np-hero np-error">
+<div class="cf-stack">
+<span class="cf-badge" data-tone="{% if status >= 500 %}danger{% else %}neutral{% endif %}">Error {{ status }}</span>
+<h1 class="cf-heading" data-level="1">{{ title }}</h1>
+{% if !message.is_empty() %}<p class="cf-text" data-tone="muted">{{ message }}</p>{% endif %}
+<div class="cf-inline">
+<a class="cf-button" data-variant="primary" href="/">Go home</a>
+{% if status == 401 || status == 403 %}<a class="cf-button" data-variant="secondary" href="/login">Log in</a>{% endif %}
+</div>
+</div>
+</section>
+{% endblock %}
