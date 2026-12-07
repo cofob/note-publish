@@ -295,7 +295,10 @@ fn rewrite_md_links<'a>(
             continue;
         };
         if image {
-            replace(arena, node, embed_html(base, f, "", ""));
+            // Obsidian sizes markdown images with `![alt|300](file)` or `![alt|300x200](file)`.
+            let alt = text_of(node);
+            let size = alt.rsplit_once('|').map_or("", |(_, s)| s);
+            replace(arena, node, embed_html(base, f, size, ""));
             continue;
         }
         let href = if is_note(&f.path) {

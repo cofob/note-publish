@@ -11,7 +11,9 @@ const te = new TextEncoder();
 const td = new TextDecoder();
 const INK_METADATA = /<metadata>(?:(?!<\/metadata>)[\s\S])*<ink\b[\s\S]*?<\/metadata>/;
 const NEUTRAL = /\b(fill|stroke)="(#f2f2f2|#fff|#ffffff|white|#000|#000000|black)"/gi;
-const LEGACY_BLOCK = /```(handwritten-ink|handdrawn-ink)\n([\s\S]*?)\n```/g;
+// A legacy block may be indented or quoted (inside a list item or a callout): the prefix is
+// captured and must repeat on the closing fence.
+const LEGACY_BLOCK = /^([ \t>]*)```(handwritten-ink|handdrawn-ink)[^\n]*\n([\s\S]*?)\n\1```[ \t]*$/gm;
 
 /**
  * Clean an Ink SVG for the web: drop the stroke data in `<metadata>` (it can be megabytes)
@@ -51,6 +53,22 @@ function previewBytes(preview: string): { data: Uint8Array<ArrayBuffer>; ext: st
  * Replace legacy Ink code blocks in a note with image embeds of their preview.
  * Adds the previews to `files` and the resolved links to `links`.
  */
+/** Image of a legacy writing/drawing: the SVG made by Ink's migration, else its `previewUri`. */
+async function legacyImage(app: App, filepath: string): Promise<ReturnType<typeof previewBytes>> {
+  const migrated = app.vault.getAbstractFileByPath(filepath.replace(/\.(writing|drawing)$/i, ".svg"));
+  if (migrated instanceof TFile) {
+    const svg = await app.vault.read(migrated);
+    return { data: te.encode(cleanInkSvg(svg) ?? svg), ext: "ink.svg" };
+  }
+  const file = app.vault.getAbstractFileByPath(filepath);
+  if (!(file instanceof TFile)) return null;
+  return previewBytes(JSON.parse(await app.vault.read(file)).previewUri ?? "");
+}
+
+/**
+ * Replace legacy Ink code blocks in a note with image embeds of their picture.
+ * Adds the pictures to `files` and the resolved links to `links`.
+ */
 export async function convertLegacyInk(
   app: App,
   note: SourceFile,
@@ -61,23 +79,27 @@ export async function convertLegacyInk(
   const blocks = [...text.matchAll(LEGACY_BLOCK)];
   if (!blocks.length) return;
   const replacements = new Map<string, string>();
-  for (const [block, , body] of blocks) {
-    let preview: ReturnType<typeof previewBytes> = null;
-    let filepath = "";
+  for (const [block, prefix, , body] of blocks) {
+    let image: ReturnType<typeof previewBytes> = null;
+    let settings: { filepath?: string; width?: number } = {};
     try {
-      filepath = JSON.parse(body).filepath;
-      const file = app.vault.getAbstractFileByPath(filepath);
-      if (file instanceof TFile) preview = previewBytes(JSON.parse(await app.vault.read(file)).previewUri ?? "");
+      const json = body
+        .split("\n")
+        .map((l) => (l.startsWith(prefix) ? l.slice(prefix.length) : l))
+        .join("\n");
+      settings = JSON.parse(json);
+      if (settings.filepath) image = await legacyImage(app, settings.filepath);
     } catch {
       // Broken block: leave it as it is.
     }
-    if (!preview) continue;
-    const path = `_assets/${filepath.replace(/\.(writing|drawing)$/i, "")}.${preview.ext}`;
+    if (!image || !settings.filepath) continue;
+    const path = `_assets/${settings.filepath.replace(/\.(writing|drawing)$/i, "")}.${image.ext}`;
     if (!files.some((f) => f.path === path)) {
-      files.push({ path, mime: preview.ext === "png" ? "image/png" : "image/svg+xml", data: preview.data });
+      files.push({ path, mime: image.ext === "png" ? "image/png" : "image/svg+xml", data: image.data });
     }
     links[path] = path;
-    replacements.set(block, `![Ink](<${path}>)`);
+    const width = Number.isFinite(settings.width) ? `|${Math.round(settings.width!)}` : "";
+    replacements.set(block, `${prefix}![Ink${width}](<${path}>)`);
   }
   let out = text;
   for (const [block, embed] of replacements) out = out.replace(block, embed);

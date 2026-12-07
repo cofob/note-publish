@@ -122,6 +122,13 @@ fn ink_embed() {
         !h.contains("Edit Writing") && !h.contains("youtu.be"),
         "{h}"
     );
+
+    let md = "1. item\n   ![Ink|823](<Ink/Writing/a.ink.svg>)";
+    let sized = render_note(&m, "/s/x", "Index.md", &|_| Some(md.into()));
+    assert!(
+        sized.contains(r#"width="823""#) && sized.contains("<li>"),
+        "{sized}"
+    );
 }
 
 #[test]
