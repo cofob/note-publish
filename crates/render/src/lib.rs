@@ -249,7 +249,16 @@ fn render_inner(
     let mut out = String::new();
     format_html(root, &opts, &mut out).expect("fmt to String never fails");
     seen.remove(path);
-    out
+    wrap_tables(&out)
+}
+
+/// Put markdown tables into a scroll container so wide tables never stretch the page.
+fn wrap_tables(html: &str) -> String {
+    html.replace(
+        "<table>",
+        "<div class=\"cf-table-container\" role=\"region\" tabindex=\"0\"><table class=\"cf-table\">",
+    )
+    .replace("</table>", "</table></div>")
 }
 
 /// Resolve relative `[x](file)` and `![x](file)` against the share, like wikilinks.
@@ -445,6 +454,7 @@ pub fn sanitize(html: &str) -> String {
         .add_tag_attributes("a", ["download"])
         .add_tag_attributes("input", ["type", "checked", "disabled"])
         .add_tag_attributes("details", ["open"])
+        .add_tag_attributes("div", ["role", "tabindex"])
         .add_tag_attributes("ol", ["start"])
         .add_tag_attributes("code", ["class"])
         .add_tag_attribute_values("input", "type", ["checkbox"])

@@ -51,11 +51,24 @@
   .np-layout:has(.np-tree:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* On phones the note comes first and the file tree follows it. */
+  .np-tree {
+    order: 1;
+  }
 }
 
 .np-main {
-  max-width: 48rem;
   min-width: 0;
+}
+
+/* Note pages use the wide container (the design system only raises its max size). */
+.np-content[data-size="wide"] {
+  inline-size: min(calc(100% - var(--cf-space-4) * 2), 80rem);
+}
+
+.cf-app-shell:has(main[data-size="wide"]) .cf-navbar {
+  --cf-navbar-content-width: 80rem;
 }
 
 .np-tree ul {
@@ -84,11 +97,40 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * Overflow policy: the page never scrolls sideways. Text wraps (long words and URLs too);
+ * wide blocks (tables, code, formulas, diagrams) scroll inside their own box; media shrinks.
+ */
+.np-note {
+  overflow-wrap: break-word;
+}
+
+.np-note pre,
+.np-note .mermaid,
+.np-note math[display="block"],
+.np-note .cf-table-container {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.np-note img,
+.np-note video,
+.np-note svg {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.np-note .cf-table-container {
+  margin-block: var(--cf-space-4);
+}
+
+.np-note .cf-table-container table {
+  margin: 0;
+}
+
 /* Obsidian markdown inside .cf-prose. */
 .np-note img,
 .np-note video {
-  max-width: 100%;
-  height: auto;
   border-radius: var(--cf-radius-md);
 }
 
@@ -268,19 +310,11 @@
   color: var(--cf-color-text-subtle);
 }
 
-/* Copy button sits over the code block instead of above it. */
-.np-note .cf-code-block {
-  position: relative;
-}
-
-.np-note .cf-code-block [data-cf-copy-button] {
-  position: absolute;
-  top: var(--cf-space-1);
-  right: var(--cf-space-1);
-}
-
+/* The code block frame comes from .cf-code-block; the inner pre has none. */
 .np-note .cf-code-block pre {
   margin: 0;
+  border: 0;
+  border-radius: 0;
 }
 
 /* Web editor. */

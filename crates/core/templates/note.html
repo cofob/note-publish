@@ -2,6 +2,7 @@
 {% block title %}{{ og.title }} · {{ site }}{% endblock %}
 {% block head %}{% include "_og.html" %}{% endblock %}
 {% block nav %}{% if history != "none" %}<li><a class="cf-navbar__link" href="/s/{{ slug }}/-/history" data-keep-key>History</a></li>{% endif %}{% endblock %}
+{% block width %}wide{% endblock %}
 {% block main %}
 <div class="np-layout">
 <aside class="np-tree" id="np-tree" {% if tree.is_empty() %}hidden{% endif %}>
@@ -18,10 +19,10 @@
 {% if encrypted %}
 <noscript><aside class="cf-alert" data-tone="warning">This note is encrypted. JavaScript is required to decrypt it.</aside></noscript>
 <h1 class="cf-heading np-title" data-level="1" id="np-title"></h1>
-<article class="cf-prose np-note" id="np-note" data-size="md" data-encrypted data-slug="{{ slug }}" data-base="{{ base }}"><p class="cf-text" data-tone="muted">Decrypting…</p></article>
+<article class="cf-prose np-note" id="np-note" data-size="default" data-encrypted data-slug="{{ slug }}" data-base="{{ base }}"><p class="cf-text" data-tone="muted">Decrypting…</p></article>
 {% else %}
 <h1 class="cf-heading np-title" data-level="1">{{ og.title }}</h1>
-<article class="cf-prose np-note" id="np-note" data-size="md">{{ content|safe }}</article>
+<article class="cf-prose np-note" id="np-note" data-size="default">{{ content|safe }}</article>
 {% endif %}
 <p class="cf-text np-meta" data-tone="muted">Version {{ version.number }} · {{ crate::page::date(version.created_at) }}{% if let Some(m) = version.message %} · {{ m }}{% endif %}</p>
 </div>

@@ -2,6 +2,7 @@
 {% block title %}{{ og.title }} · {{ site }}{% endblock %}
 {% block head %}{% include "_og.html" %}{% endblock %}
 {% block nav %}<li><a class="cf-navbar__link" href="/s/{{ slug }}" data-keep-key>Latest</a></li>{% endblock %}
+{% block width %}wide{% endblock %}
 {% block main %}
 <div class="cf-stack">
 <h1 class="cf-heading" data-level="1">Version history</h1>

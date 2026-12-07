@@ -77,6 +77,18 @@ fn obsidian_syntax() {
 }
 
 #[test]
+fn wraps_tables() {
+    let h = render("| a | b |\n|---|---|\n| 1 | 2 |");
+    assert!(
+        h.contains(
+            r#"<div class="cf-table-container" role="region" tabindex="0"><table class="cf-table">"#
+        ),
+        "{h}"
+    );
+    assert!(h.contains("</table></div>"), "{h}");
+}
+
+#[test]
 fn sanitizes() {
     let h = render(
         "<script>alert(1)</script><img src=x onerror=alert(1)> <a href=\"javascript:x\">a</a>",
