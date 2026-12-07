@@ -10,20 +10,29 @@ import type { SourceFile } from "../../web/src/publish";
 const te = new TextEncoder();
 const td = new TextDecoder();
 const INK_METADATA = /<metadata>(?:(?!<\/metadata>)[\s\S])*<ink\b[\s\S]*?<\/metadata>/;
-const NEUTRAL = /\b(fill|stroke)="(#f2f2f2|#fff|#ffffff|white|#000|#000000|black)"/gi;
+// Stroke colours on <path> elements (attributes and inline styles), except none/transparent.
+const PAINT_ATTR = /\b(fill|stroke)="(?!none"|transparent")[^"]*"/gi;
+const PAINT_STYLE = /\b(fill|stroke)\s*:\s*(?!none|transparent)[^;"]+/gi;
+const INK = "#1e1e1e";
+
+/**
+ * Paint all strokes one dark colour. Ink bakes the colours of the theme it was drawn in
+ * (light strokes in dark mode), so the page decides: dark on light, inverted in dark theme.
+ */
+function recolor(svg: string): string {
+  return svg.replace(/<path\b[^>]*>/g, (tag) => tag.replace(PAINT_ATTR, `$1="${INK}"`).replace(PAINT_STYLE, `$1:${INK}`));
+}
 // A legacy block may be indented or quoted (inside a list item or a callout): the prefix is
 // captured and must repeat on the closing fence.
 const LEGACY_BLOCK = /^([ \t>]*)```(handwritten-ink|handdrawn-ink)[^\n]*\n([\s\S]*?)\n\1```[ \t]*$/gm;
 
 /**
  * Clean an Ink SVG for the web: drop the stroke data in `<metadata>` (it can be megabytes)
- * and make neutral strokes dark so they show on a light page. Returns null for other SVGs.
+ * and paint the strokes dark (see `recolor`). Returns null for other SVGs.
  */
 export function cleanInkSvg(svg: string): string | null {
   if (!INK_METADATA.test(svg)) return null;
-  return svg
-    .replace(INK_METADATA, "")
-    .replace(/<path\b[^>]*>/g, (tag) => tag.replace(NEUTRAL, '$1="#1e1e1e"'));
+  return recolor(svg.replace(INK_METADATA, ""));
 }
 
 /** Rename Ink SVGs to `*.ink.svg` (styled as drawings) and clean them. Returns old → new paths. */
@@ -42,11 +51,12 @@ export function processInkSvgs(files: SourceFile[]): Map<string, string> {
 }
 
 function previewBytes(preview: string): { data: Uint8Array<ArrayBuffer>; ext: string } | null {
-  if (preview.trimStart().startsWith("<svg")) return { data: te.encode(preview), ext: "ink.svg" };
+  if (preview.trimStart().startsWith("<svg")) return { data: te.encode(recolor(preview)), ext: "ink.svg" };
   const m = /^data:image\/(svg\+xml|png)(;base64)?,(.*)$/s.exec(preview);
   if (!m) return null;
   const raw = m[2] ? Uint8Array.from(atob(m[3]), (c) => c.charCodeAt(0)) : te.encode(decodeURIComponent(m[3]));
-  return { data: raw, ext: m[1] === "png" ? "png" : "ink.svg" };
+  if (m[1] === "png") return { data: raw, ext: "png" };
+  return { data: te.encode(recolor(td.decode(raw))), ext: "ink.svg" };
 }
 
 /**
@@ -58,7 +68,7 @@ async function legacyImage(app: App, filepath: string): Promise<ReturnType<typeo
   const migrated = app.vault.getAbstractFileByPath(filepath.replace(/\.(writing|drawing)$/i, ".svg"));
   if (migrated instanceof TFile) {
     const svg = await app.vault.read(migrated);
-    return { data: te.encode(cleanInkSvg(svg) ?? svg), ext: "ink.svg" };
+    return { data: te.encode(cleanInkSvg(svg) ?? recolor(svg)), ext: "ink.svg" };
   }
   const file = app.vault.getAbstractFileByPath(filepath);
   if (!(file instanceof TFile)) return null;
