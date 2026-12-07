@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ og.title }} · {{ site }}{% endblock %}
+{% block head %}{% include "_og.html" %}{% endblock %}
+{% block nav %}<li><a class="cf-navbar__link" href="/s/{{ slug }}/-/history" data-keep-key>History</a></li>{% endblock %}
+{% block main %}
+<div class="cf-stack">
+<h1 class="cf-heading" data-level="1">Changes v{{ a }} → v{{ b }}</h1>
+{% if encrypted %}
+<div id="np-diff" class="cf-stack" data-slug="{{ slug }}" data-a="{{ a }}" data-b="{{ b }}"><p class="cf-text" data-tone="muted">Decrypting…</p></div>
+{% else %}
+{% if files.is_empty() %}<div class="cf-empty-state">No text changes between these versions.</div>{% endif %}
+{% for f in files %}
+<section class="cf-stack np-diff-file">
+<h2 class="cf-heading" data-level="2">{{ f.path }}</h2>
+{{ f.html|safe }}
+</section>
+{% endfor %}
+{% endif %}
+</div>
+{% endblock %}

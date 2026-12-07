@@ -1,0 +1,21 @@
+[package]
+name = "note-publish-server"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+note-publish-core = { path = "../core" }
+async-trait = "0.1"
+axum = { version = "0.8", features = ["tokio", "http1", "http2"] }
+bytes = "1"
+mime_guess = "2"
+object_store = { version = "0.14", features = ["aws"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "form", "rustls"] }
+rusqlite = { version = "0.39", features = ["bundled"] }
+rust-embed = "8"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }

@@ -1,0 +1,34 @@
+// Entry point for every page: design system controllers and small page behaviours.
+import { initDesignSystem } from "@cofob2/design-system-css";
+import { enhanceNote, initEncrypted, keepKeyInLinks } from "./viewer";
+
+const designSystem = initDesignSystem(document);
+window.addEventListener("pagehide", () => designSystem.destroy(), { once: true });
+
+// Confirm destructive forms.
+document.addEventListener("submit", (e) => {
+  const form = e.target as HTMLFormElement;
+  const question = form.dataset.confirm;
+  if (question && !confirm(question)) e.preventDefault();
+});
+
+keepKeyInLinks(document);
+
+const note = document.getElementById("np-note");
+const diff = document.getElementById("np-diff");
+if (note?.hasAttribute("data-encrypted") || diff) {
+  initEncrypted().catch((err) => {
+    console.error(err);
+    const target = note ?? diff!;
+    target.innerHTML = "";
+    const alert = document.createElement("aside");
+    alert.className = "cf-alert";
+    alert.dataset.tone = "danger";
+    alert.textContent = location.hash
+      ? "Could not decrypt this note. The link may be incomplete or wrong."
+      : "This note is encrypted. Open the full link, including the part after #.";
+    target.append(alert);
+  });
+} else if (note) {
+  enhanceNote(note);
+}

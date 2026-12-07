@@ -1,0 +1,31 @@
+name = "note-publish"
+main = "build/worker/shim.mjs"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "note.cofob.dev", custom_domain = true }]
+
+[build]
+command = "cargo install -q worker-build && worker-build --release"
+
+[assets]
+directory = "../../web/dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "note-publish"
+database_id = "bdc0163c-42c4-4b92-a640-da864f780f22"
+migrations_dir = "../../migrations"
+
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "note-publish"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[vars]
+PUBLIC_URL = "https://note.cofob.dev"
+SITE_NAME = "cofob share"
+OIDC_ISSUER = "https://auth.cofob.dev/realms/master"
+OIDC_CLIENT_ID = "note-publish"
+OIDC_ROLE = "publisher"
+# Secret: wrangler secret put OIDC_CLIENT_SECRET

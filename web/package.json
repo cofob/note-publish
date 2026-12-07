@@ -1,0 +1,20 @@
+{
+  "name": "note-publish-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build -p note-publish-render --features wasm --target wasm32-unknown-unknown --release && wasm-bindgen ../target/wasm32-unknown-unknown/release/note_publish_render.wasm --target web --out-dir src/wasm && wasm-opt -Oz src/wasm/note_publish_render_bg.wasm -o src/wasm/note_publish_render_bg.wasm",
+    "build": "bun run wasm && bun build.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cofob2/design-system-css": "*",
+    "highlight.js": "^11.11.1",
+    "katex": "^0.16.22",
+    "mermaid": "^11.12.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "note-publish-plugin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/main.ts --outfile dist/main.js --format cjs --target browser --minify --external obsidian --external electron && cp manifest.json styles.css dist/",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "obsidian": "^1.16.0",
+    "typescript": "^5.9.0"
+  }
+}

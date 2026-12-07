@@ -1,0 +1,280 @@
+/* App styles on top of the cofob design system. Only semantic tokens are used. */
+@import "@cofob2/design-system-css/index.css";
+
+
+
+
+
+.np-inline-form {
+  display: inline;
+}
+
+.np-content {
+  padding-block: var(--cf-space-8);
+}
+
+
+.np-hero {
+  max-width: 40rem;
+  padding-block: var(--cf-space-16);
+}
+
+.np-narrow {
+  max-width: 32rem;
+  margin-inline: auto;
+}
+
+.np-badges {
+  margin-top: var(--cf-space-1);
+}
+
+.np-share-form {
+  align-items: end;
+}
+
+/* Note layout with an optional file tree. */
+.np-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--cf-space-8);
+}
+
+.np-layout:has(.np-tree:not([hidden])) {
+  grid-template-columns: 16rem minmax(0, 1fr);
+}
+
+@media (max-width: 48rem) {
+  .np-layout:has(.np-tree:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.np-main {
+  max-width: 48rem;
+  min-width: 0;
+}
+
+.np-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: sticky;
+  top: var(--cf-space-4);
+}
+
+.np-tree li {
+  padding: var(--cf-space-0-5) 0 var(--cf-space-0-5) calc(var(--depth, 0) * var(--cf-space-4));
+}
+
+.np-tree .is-active {
+  font-weight: 700;
+  color: var(--cf-color-accent);
+}
+
+.np-tree-folder {
+  color: var(--cf-color-text-muted);
+  font-weight: 600;
+}
+
+.np-title {
+  overflow-wrap: anywhere;
+}
+
+/* Obsidian markdown inside .cf-prose. */
+.np-note img,
+.np-note video {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--cf-radius-md);
+}
+
+.np-note audio {
+  width: 100%;
+}
+
+.np-note mark {
+  background: var(--cf-color-accent-soft);
+  color: inherit;
+  border-radius: var(--cf-radius-xs);
+  padding-inline: var(--cf-space-0-5);
+}
+
+.np-note .tag {
+  display: inline-block;
+  padding: 0 var(--cf-space-2);
+  border-radius: var(--cf-radius-full);
+  background: var(--cf-color-accent-soft);
+  color: var(--cf-color-accent);
+  font-size: 0.875em;
+}
+
+.np-note .internal-link.is-unresolved {
+  color: var(--cf-color-text-subtle);
+  text-decoration: underline dotted;
+}
+
+.np-note .internal-embed {
+  border-left: 2px solid var(--cf-color-accent);
+  padding-left: var(--cf-space-4);
+  margin-block: var(--cf-space-4);
+}
+
+.np-note .file-embed {
+  display: inline-flex;
+  gap: var(--cf-space-2);
+  padding: var(--cf-space-2) var(--cf-space-3);
+  border: 1px solid var(--cf-color-border);
+  border-radius: var(--cf-radius-md);
+  text-decoration: none;
+}
+
+.np-note .file-embed::before {
+  content: "📎";
+}
+
+.np-note .task-list-item {
+  list-style: none;
+}
+
+.np-note .mermaid {
+  display: flex;
+  justify-content: center;
+  margin-block: var(--cf-space-4);
+}
+
+.np-note math[display="block"] {
+  overflow-x: auto;
+  margin-block: var(--cf-space-4);
+}
+
+/* Callouts: `> [!type]` blocks. */
+.np-note .callout {
+  --callout: var(--cf-color-info);
+  margin-block: var(--cf-space-4);
+  padding: var(--cf-space-3) var(--cf-space-4);
+  border-left: 4px solid var(--callout);
+  border-radius: var(--cf-radius-md);
+  background: color-mix(in srgb, var(--callout) 10%, transparent);
+}
+
+.np-note .callout-title {
+  display: flex;
+  gap: var(--cf-space-2);
+  font-weight: 700;
+  color: var(--callout);
+}
+
+.np-note .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+.np-note .callout[data-callout-fold]:not([data-callout-fold="none"]) .callout-title {
+  cursor: pointer;
+}
+
+.np-note .callout[data-callout-fold]:not([data-callout-fold="none"]) .callout-title::after {
+  content: "▾";
+  margin-left: auto;
+  transition: transform var(--cf-duration-fast) var(--cf-ease-standard);
+}
+
+.np-note .callout[data-collapsed="true"] .callout-title::after {
+  transform: rotate(-90deg);
+}
+
+.np-note .callout[data-collapsed="true"] .callout-content {
+  display: none;
+}
+
+.np-note .callout:is([data-callout="tip"], [data-callout="hint"], [data-callout="important"]) {
+  --callout: var(--cf-color-accent);
+}
+
+.np-note .callout:is([data-callout="success"], [data-callout="check"], [data-callout="done"]) {
+  --callout: var(--cf-color-success);
+}
+
+.np-note .callout:is([data-callout="warning"], [data-callout="caution"], [data-callout="attention"], [data-callout="question"], [data-callout="help"], [data-callout="faq"]) {
+  --callout: var(--cf-color-warning);
+}
+
+.np-note .callout:is([data-callout="failure"], [data-callout="fail"], [data-callout="missing"], [data-callout="danger"], [data-callout="error"], [data-callout="bug"]) {
+  --callout: var(--cf-color-danger);
+}
+
+.np-note .callout:is([data-callout="example"], [data-callout="quote"], [data-callout="cite"], [data-callout="abstract"], [data-callout="summary"], [data-callout="tldr"]) {
+  --callout: var(--cf-color-text-muted);
+}
+
+/* Syntax highlighting (highlight.js classes) with design tokens. */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in {
+  color: var(--cf-color-accent);
+}
+
+.hljs-string,
+.hljs-attr,
+.hljs-template-tag {
+  color: var(--cf-color-success);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-type {
+  color: var(--cf-color-warning);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: var(--cf-color-text-subtle);
+  font-style: italic;
+}
+
+.hljs-title,
+.hljs-function,
+.hljs-section {
+  color: var(--cf-color-info);
+}
+
+/* Version diffs. */
+.diff {
+  overflow-x: auto;
+  padding: var(--cf-space-3);
+  border: 1px solid var(--cf-color-border);
+  border-radius: var(--cf-radius-md);
+  background: var(--cf-color-surface-muted);
+  font-size: 0.875rem;
+}
+
+.diff span {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.diff-ins {
+  background: color-mix(in srgb, var(--cf-color-success) 15%, transparent);
+}
+
+.diff-del {
+  background: color-mix(in srgb, var(--cf-color-danger) 15%, transparent);
+}
+
+.diff-hunk {
+  color: var(--cf-color-text-subtle);
+}
+
+/* Copy button sits over the code block instead of above it. */
+.np-note .cf-code-block {
+  position: relative;
+}
+
+.np-note .cf-code-block [data-cf-copy-button] {
+  position: absolute;
+  top: var(--cf-space-1);
+  right: var(--cf-space-1);
+}
+
+.np-note .cf-code-block pre {
+  margin: 0;
+}

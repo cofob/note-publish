@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ og.title }} · {{ site }}{% endblock %}
+{% block head %}{% include "_og.html" %}{% endblock %}
+{% block nav %}<li><a class="cf-navbar__link" href="/s/{{ slug }}" data-keep-key>Latest</a></li>{% endblock %}
+{% block main %}
+<div class="cf-stack">
+<h1 class="cf-heading" data-level="1">Version history</h1>
+<div class="cf-table-container" role="region" aria-label="Versions" tabindex="0">
+<table class="cf-table" data-header-tone="strong" data-striped="true">
+<thead><tr><th>Version</th><th>Date</th><th>Message</th>{% if diff %}<th>Changes</th>{% endif %}</tr></thead>
+<tbody>
+{% for v in versions %}
+<tr>
+<td><a class="cf-link" href="/s/{{ slug }}/-/v/{{ v.number }}" data-keep-key>v{{ v.number }}</a></td>
+<td>{{ crate::page::date(v.created_at) }}</td>
+<td>{% if let Some(m) = v.message %}{{ m }}{% endif %}</td>
+{% if diff %}<td>{% if v.number > 1 %}<a class="cf-link" href="/s/{{ slug }}/-/diff/{{ v.number - 1 }}/{{ v.number }}" data-keep-key>Compare with v{{ v.number - 1 }}</a>{% endif %}</td>{% endif %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

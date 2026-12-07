@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block nav %}{% include "_user_nav.html" %}{% endblock %}
+{% block actions %}{% include "_user_actions.html" %}{% endblock %}
+{% block main %}
+<section class="cf-section np-hero">
+<div class="cf-stack">
+<h1 class="cf-heading" data-level="1">{{ site }}</h1>
+<p class="cf-text" data-tone="muted">Share Obsidian notes and folders with attachments by link. Optional end-to-end encryption, version history and Obsidian-flavoured markdown.</p>
+<div class="cf-inline">
+{% if user.is_some() %}
+<a class="cf-button" data-variant="primary" href="/dashboard">Open dashboard</a>
+{% else %}
+<a class="cf-button" data-variant="primary" href="/login">Log in to publish</a>
+{% endif %}
+</div>
+</div>
+</section>
+{% endblock %}

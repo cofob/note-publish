@@ -1,0 +1,5 @@
+{% if let Some(u) = user %}
+<form method="post" action="/logout" class="np-inline-form"><button class="cf-button" data-variant="ghost" type="submit" title="Signed in as {{ u.name }}">Log out</button></form>
+{% else %}
+<a class="cf-button" data-variant="primary" href="/login">Log in</a>
+{% endif %}
