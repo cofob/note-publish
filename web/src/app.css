@@ -51,10 +51,19 @@
   .np-layout:has(.np-tree:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  /* On phones the note comes first and the file tree follows it. */
-  .np-tree {
-    order: 1;
+/* The file tree is a sidebar on wide screens and a collapsible block on phones. */
+.np-tree-summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: var(--cf-space-2);
+  border-bottom: 1px solid var(--cf-color-border);
+}
+
+@media (min-width: 48.0625rem) {
+  .np-tree-summary {
+    display: none;
   }
 }
 

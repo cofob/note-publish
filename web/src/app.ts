@@ -14,6 +14,9 @@ document.addEventListener("submit", (e) => {
 
 keepKeyInLinks(document);
 
+// On phones the page list starts collapsed above the note.
+if (matchMedia("(max-width: 48rem)").matches) document.querySelector(".np-tree-details")?.removeAttribute("open");
+
 const note = document.getElementById("np-note");
 const diff = document.getElementById("np-diff");
 if (note?.hasAttribute("data-encrypted") || diff) {
