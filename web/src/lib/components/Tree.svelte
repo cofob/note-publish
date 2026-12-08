@@ -2,9 +2,24 @@
   import { onMount } from "svelte";
   import type { TreeItem } from "$lib/types";
 
-  let { items, current, href }: { items: TreeItem[]; current: string; href: (h: string) => string } = $props();
+  let { items, current, href, title }: { items: TreeItem[]; current: string; href: (h: string) => string; title: string } =
+    $props();
   let open = $state(true);
-  // On phones the page list starts collapsed above the note.
+  let collapsed = $state<Record<number, boolean>>({});
+
+  // Items under a collapsed folder are hidden; folders come before their children.
+  let visible = $derived.by(() => {
+    let hideBelow = Infinity;
+    return items
+      .map((item, i) => ({ item, i }))
+      .filter(({ item, i }) => {
+        if (item.depth > hideBelow) return false;
+        hideBelow = item.folder && collapsed[i] ? item.depth : Infinity;
+        return true;
+      });
+  });
+
+  // On phones the file list starts collapsed above the note.
   onMount(() => {
     if (matchMedia("(max-width: 48rem)").matches) open = false;
   });
@@ -12,16 +27,21 @@
 
 <aside class="np-tree">
   <details class="np-tree-details" bind:open>
-    <summary class="np-tree-summary">Pages</summary>
+    <summary class="np-tree-summary">{title}</summary>
     <nav aria-label="Notes">
       <ul>
-        {#each items as item (item.folder ? `dir:${item.name}:${item.depth}` : item.href)}
+        {#each visible as { item, i } (i)}
           <li style="--depth: {item.depth}">
             {#if item.folder}
-              <span class="np-tree-folder">{item.name}</span>
+              <button
+                class="np-tree-item np-tree-folder"
+                type="button"
+                aria-expanded={!collapsed[i]}
+                onclick={() => (collapsed[i] = !collapsed[i])}>{item.name}</button
+              >
             {:else}
               <a
-                class="cf-link"
+                class="np-tree-item"
                 class:is-active={item.href === current}
                 aria-current={item.href === current ? "page" : undefined}
                 href={href(item.href)}>{item.name}</a

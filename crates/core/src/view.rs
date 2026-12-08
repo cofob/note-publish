@@ -410,6 +410,7 @@ async fn note_view(state: &AppState, ctx: &Ctx, path: &str) -> Result<View> {
         });
     }
     let m = manifest(state, ctx.version.id).await?;
+    data["share"]["title"] = json!(ctx.share.title.as_ref().unwrap_or(&m.title));
     let path = urlencoding::decode(path).map_err(Error::internal)?;
     let entry = m.note_by_slug(&path).ok_or_else(Error::not_found)?.clone();
     let notes = load_notes(state, ctx.version.id, &m, &entry.path).await?;

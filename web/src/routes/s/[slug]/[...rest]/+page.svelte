@@ -7,14 +7,16 @@
   let { data } = $props();
 </script>
 
-<Container size="wide">
-  <div class="np-content">
-    {#if data.view.view === "note"}
-      <NotePage view={data.view} share={data.share} />
-    {:else if data.view.view === "history"}
-      <HistoryPage view={data.view} />
-    {:else}
-      <DiffPage view={data.view} />
-    {/if}
-  </div>
-</Container>
+{#if data.view.view === "note"}
+  <NotePage view={data.view} share={data.share} />
+{:else}
+  <Container size="wide">
+    <div class="np-content">
+      {#if data.view.view === "history"}
+        <HistoryPage view={data.view} />
+      {:else}
+        <DiffPage view={data.view} />
+      {/if}
+    </div>
+  </Container>
+{/if}
