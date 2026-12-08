@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
         assert!(kind.starts_with("text/html"), "{kind}");
         assert!(
-            body.contains("Something went wrong") && !body.contains("db down"),
+            body.contains(r#""status":500"#) && !body.contains("db down"),
             "{body}"
         );
     }
@@ -329,12 +329,12 @@ mod tests {
     #[tokio::test]
     async fn not_found_and_rejections_as_pages() {
         let (status, _, body) = get("/nope", "text/html").await;
-        assert!(status == StatusCode::NOT_FOUND && body.contains("Page not found"));
+        assert!(status == StatusCode::NOT_FOUND && body.contains(r#""status":404"#));
         // axum's own rejections (here 405 with an empty body) also become a page.
         let (status, kind, body) = get("/logout", "text/html").await;
         assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
         assert!(
-            kind.starts_with("text/html") && body.contains("Error"),
+            kind.starts_with("text/html") && body.contains(r#""status":405"#),
             "{body}"
         );
     }

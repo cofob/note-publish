@@ -1,8 +1,8 @@
 // Publish a note or folder from the vault as a new version of its share.
 import { type App, Notice, requestUrl, TFile, type TFolder } from "obsidian";
-import { newSecret } from "../../web/src/crypto";
-import { excerpt, ogImage } from "../../web/src/og";
-import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/publish";
+import { newSecret } from "../../web/src/lib/crypto";
+import { excerpt, ogImage } from "../../web/src/lib/og";
+import { CONCURRENCY, pool, publishVersion, type SourceFile } from "../../web/src/lib/publish";
 import type { Api, HistoryMode } from "./api";
 import { collect, ignoreMatcher } from "./collect";
 import { convertLegacyInk, processInkSvgs } from "./ink";

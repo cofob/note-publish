@@ -16,6 +16,8 @@ use crate::{AppState, Error, Result, random_token, sha256_hex};
 pub fn routes(max_upload: usize) -> Router<AppState> {
     Router::new()
         .route("/api/me", get(me))
+        .route("/api/tokens", get(tokens).post(create_token))
+        .route("/api/tokens/{id}", axum::routing::delete(delete_token))
         .route("/api/shares", get(list).post(create))
         .route("/api/shares/{id}", get(show).patch(update).delete(remove))
         .route("/api/shares/{id}/versions", get(versions).post(commit))
@@ -275,5 +277,36 @@ async fn upload(
         let size = i64::try_from(body.len()).map_err(Error::internal)?;
         db::insert_blob(&*state.db, &hash, size).await?;
     }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn tokens(State(state): State<AppState>, ApiUser(user): ApiUser) -> Result<Json<Value>> {
+    Ok(Json(json!(db::list_tokens(&*state.db, user.id).await?)))
+}
+
+#[derive(Deserialize)]
+struct NewToken {
+    name: String,
+}
+
+/// Create an API token; the secret is returned once.
+async fn create_token(
+    State(state): State<AppState>,
+    ApiUser(user): ApiUser,
+    Json(b): Json<NewToken>,
+) -> Result<Json<Value>> {
+    let name = b.name.trim();
+    let token =
+        crate::auth::new_api_token(&state, &user, if name.is_empty() { "token" } else { name })
+            .await?;
+    Ok(Json(json!({ "token": token })))
+}
+
+async fn delete_token(
+    State(state): State<AppState>,
+    ApiUser(user): ApiUser,
+    Path(id): Path<i64>,
+) -> Result<StatusCode> {
+    db::delete_token(&*state.db, user.id, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -175,12 +175,7 @@ async fn fetch(
         Ok(state) => Ok(router(state).call(req).await?),
         Err(e) => {
             log(&format!("setup failed: {e}"));
-            let page = note_publish_core::page::error_page(
-                "cofob share",
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                "",
-            );
-            Ok(page)
+            Ok(note_publish_core::page::setup_error_page())
         }
     }
 }

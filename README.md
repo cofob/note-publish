@@ -19,17 +19,22 @@ Share Obsidian notes and folders with attachments by link, like a gist:
 | `crates/server`  | Native binary: SQLite + S3-compatible storage or local filesystem.        |
 | `crates/worker`  | Cloudflare Worker: D1 + R2.                                               |
 | `migrations`     | SQL migrations shared by both backends.                                   |
-| `web`            | Frontend assets: design system, viewer, decryption.                       |
+| `web`            | SvelteKit frontend (SPA) on the design system: viewer, editor, dashboard.  |
 | `plugin`         | Obsidian plugin.                                                          |
 
 ## Development
 
 ```bash
 nix develop
-(cd web && bun install && bun run build)
+(cd web && bun install && bun run build)   # build the frontend before the Rust crates
 cargo clippy --workspace --all-targets
 cargo test
+(cd web && bun run check)
 ```
+
+The Rust server serves the SvelteKit build (`web/build`) as a single-page app. It fills the
+`200.html` shell with og tags and the data of the first page; later pages use the JSON API.
+For frontend development run the server on port 8099 and `bun run dev` in `web/`.
 
 ## Keycloak
 

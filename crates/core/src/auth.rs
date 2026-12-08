@@ -1,10 +1,9 @@
 //! OIDC login (auth code + PKCE), web sessions, API bearer tokens, plugin login.
 
-use askama::Template;
 use axum::extract::{FromRequestParts, Query, State};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use base64::Engine;
@@ -299,30 +298,19 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Res
     Ok(([(header::SET_COOKIE, clear)], Redirect::to("/")).into_response())
 }
 
-#[derive(Template)]
-#[template(path = "authorize.html")]
-struct AuthorizeTpl<'a> {
-    site: &'a str,
-    user: Option<&'a User>,
-    state: &'a str,
-}
-
-#[derive(Deserialize)]
-struct PluginQuery {
-    state: String,
-}
-
+/// The authorize page is rendered by the frontend; it posts back to this route.
 async fn plugin_page(
     State(state): State<AppState>,
     WebUser(user): WebUser,
-    Query(q): Query<PluginQuery>,
-) -> Result<Html<String>> {
-    let tpl = AuthorizeTpl {
-        site: &state.config.site_name,
-        user: Some(&user),
-        state: &q.state,
-    };
-    Ok(Html(tpl.render().map_err(Error::internal)?))
+) -> axum::response::Response {
+    crate::page::shell(
+        &state,
+        Some(&user),
+        StatusCode::OK,
+        "Connect Obsidian",
+        None,
+        &serde_json::Value::Null,
+    )
 }
 
 #[derive(Deserialize)]

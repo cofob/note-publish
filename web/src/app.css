@@ -1,5 +1,4 @@
 /* App styles on top of the cofob design system. Only semantic tokens are used. */
-@import "@cofob2/design-system-css/index.css";
 
 
 
@@ -11,6 +10,10 @@
 
 .np-content {
   padding-block: var(--cf-space-8);
+}
+
+.np-title {
+  overflow-wrap: anywhere;
 }
 
 
@@ -72,11 +75,11 @@
 }
 
 /* Note pages use the wide container (the design system only raises its max size). */
-.np-content[data-size="wide"] {
+.cf-container[data-size="wide"] {
   inline-size: min(calc(100% - var(--cf-space-4) * 2), 80rem);
 }
 
-.cf-app-shell:has(main[data-size="wide"]) .cf-navbar {
+.cf-app-shell:has(.cf-container[data-size="wide"]) .cf-navbar {
   --cf-navbar-content-width: 80rem;
 }
 
@@ -392,4 +395,24 @@
 /* Error page: the badge keeps its own width inside the stack. */
 .np-error .cf-badge {
   align-self: flex-start;
+}
+
+/* Share settings stay on one line; the table scrolls on narrow screens. */
+.np-share-settings {
+  flex-wrap: nowrap;
+}
+
+.np-share-settings .cf-field {
+  min-inline-size: 9rem;
+}
+
+/* Encrypted media before decryption: a placeholder that keeps the layout, so only media near
+   the viewport loads first. */
+.np-note img[data-asset]:not([src]),
+.np-note video[data-asset]:not([src]) {
+  display: block;
+  inline-size: min(100%, 32rem);
+  aspect-ratio: 16 / 9;
+  background: var(--cf-color-surface-muted);
+  border-radius: var(--cf-radius-md);
 }

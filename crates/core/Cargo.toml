@@ -10,7 +10,6 @@ workspace = true
 [dependencies]
 note-publish-render = { path = "../render" }
 axum = { version = "0.8", default-features = false, features = ["json", "query", "form"] }
-askama = "0.16"
 async-trait = "0.1"
 base64 = "0.23"
 bytes = "1"

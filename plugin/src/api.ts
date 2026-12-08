@@ -1,6 +1,6 @@
 // HTTP client for the note-publish server API.
 import { requestUrl, type RequestUrlParam } from "obsidian";
-import type { Transport, VersionFile } from "../../web/src/publish";
+import type { Transport, VersionFile } from "../../web/src/lib/publish";
 
 export type HistoryMode = "none" | "list" | "diff";
 

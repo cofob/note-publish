@@ -7,28 +7,36 @@ mod store;
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::extract::Path;
-use axum::http::{StatusCode, header};
+use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use note_publish_core::{AppState, Config, gc, log, router};
 use object_store::ObjectStore;
 use rust_embed::RustEmbed;
+use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 
-/// Frontend bundle built by `bun run build` in `web/`.
+/// `SvelteKit` build (`bun run build` in `web/`): `_app/`, `assets/`, `favicon.svg`.
 #[derive(RustEmbed)]
-#[folder = "../../web/dist/assets"]
+#[folder = "../../web/build"]
 #[allow_missing = true]
 struct Assets;
 
-async fn asset(Path(path): Path<String>) -> Response {
-    match Assets::get(&path) {
+async fn asset(uri: Uri) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    match Assets::get(path) {
         Some(file) => {
-            let mime = mime_guess::from_path(&path).first_or_octet_stream();
+            let mime = mime_guess::from_path(path).first_or_octet_stream();
+            // Hashed build files never change.
+            let cache = if path.starts_with("_app/immutable/") {
+                "public, max-age=31536000, immutable"
+            } else {
+                "public, max-age=3600"
+            };
             (
                 [
                     (header::CONTENT_TYPE, mime.as_ref().to_string()),
-                    (header::CACHE_CONTROL, "public, max-age=3600".into()),
+                    (header::CACHE_CONTROL, cache.into()),
                 ],
                 file.data,
             )
@@ -36,6 +44,15 @@ async fn asset(Path(path): Path<String>) -> Response {
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// Brotli/gzip for text, scripts and WASM; not for media or encrypted blobs.
+fn compression() -> CompressionLayer<impl tower_http::compression::Predicate> {
+    let predicate = DefaultPredicate::new()
+        .and(NotForContentType::const_new("application/octet-stream"))
+        .and(NotForContentType::const_new("video/"))
+        .and(NotForContentType::const_new("audio/"));
+    CompressionLayer::new().compress_when(predicate)
 }
 
 fn env(key: &str) -> Option<String> {
@@ -89,7 +106,11 @@ async fn main() -> Result<(), String> {
         }
     });
 
-    let app = router(state).route("/assets/{*path}", get(asset));
+    let app = router(state)
+        .route("/_app/{*path}", get(asset))
+        .route("/assets/{*path}", get(asset))
+        .route("/favicon.svg", get(asset))
+        .layer(compression());
     let bind = env("BIND").unwrap_or_else(|| "0.0.0.0:8080".into());
     let listener = tokio::net::TcpListener::bind(&bind)
         .await

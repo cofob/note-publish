@@ -2,22 +2,27 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use askama::Template;
+use axum::Json;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use render::Manifest;
+use serde::Serialize;
+use serde_json::{Value, json};
 
+use crate::auth::MaybeUser;
 use crate::db::{self, Share, Version, VersionFile};
-use crate::page;
+use crate::page::{self, Og};
 use crate::{AppState, Error, Result, render};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/s/{slug}", get(root))
         .route("/s/{slug}/{*rest}", get(rest))
+        .route("/api/view/{slug}", get(api_root))
+        .route("/api/view/{slug}/{*rest}", get(api_rest))
 }
 
 #[derive(Debug, PartialEq)]
@@ -55,18 +60,45 @@ fn parse(rest: &str) -> Option<(Option<i64>, Target)> {
 
 async fn root(
     state: State<AppState>,
+    user: MaybeUser,
     Path(slug): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    serve(state, slug, String::new(), headers).await
+    serve(state, user, slug, String::new(), headers).await
 }
 
 async fn rest(
     state: State<AppState>,
+    user: MaybeUser,
     Path((slug, rest)): Path<(String, String)>,
     headers: HeaderMap,
 ) -> Result<Response> {
-    serve(state, slug, rest, headers).await
+    serve(state, user, slug, rest, headers).await
+}
+
+/// Page data for in-app navigation (same data the shell embeds on first load).
+async fn api_root(State(state): State<AppState>, Path(slug): Path<String>) -> Result<Json<Value>> {
+    Ok(Json(view(&state, &slug, "").await?.data))
+}
+
+async fn api_rest(
+    State(state): State<AppState>,
+    Path((slug, rest)): Path<(String, String)>,
+) -> Result<Json<Value>> {
+    Ok(Json(view(&state, &slug, &rest).await?.data))
+}
+
+/// The page view for a URL tail; files are not pages.
+async fn view(state: &AppState, slug: &str, rest: &str) -> Result<View> {
+    match parse(rest).ok_or_else(Error::not_found)? {
+        (_, Target::History) => history_view(state, slug).await,
+        (_, Target::Diff(a, b)) => diff_view(state, slug, a, b).await,
+        (number, Target::Note(path)) => {
+            let ctx = load(state, slug, number).await?;
+            note_view(state, &ctx, &path).await
+        }
+        _ => Err(Error::not_found()),
+    }
 }
 
 struct Ctx {
@@ -103,15 +135,33 @@ async fn load(state: &AppState, slug: &str, number: Option<i64>) -> Result<Ctx> 
 
 async fn serve(
     State(state): State<AppState>,
+    MaybeUser(user): MaybeUser,
     slug: String,
     rest: String,
     headers: HeaderMap,
 ) -> Result<Response> {
     let (number, target) = parse(&rest).ok_or_else(Error::not_found)?;
-    match target {
-        Target::History => return history(&state, &slug).await,
-        Target::Diff(a, b) => return diff(&state, &slug, a, b).await,
-        _ => {}
+    if matches!(target, Target::Note(_) | Target::History | Target::Diff(..)) {
+        let v = view(&state, &slug, &rest).await?;
+        // Encrypted notes need the manifest and the WASM renderer: fetch them during boot.
+        if v.data["view"] == "note" && v.data["share"]["encrypted"] == true {
+            let manifest = format!("{}/-/manifest", v.data["base"].as_str().unwrap_or_default());
+            let preload = [manifest.as_str(), page::WASM_URL];
+            let head = page::Head {
+                title: &v.title,
+                og: Some(&v.og),
+                preload: &preload,
+            };
+            return Ok(page::shell_with(&state, user.as_ref(), &head, &v.data));
+        }
+        return Ok(page::shell(
+            &state,
+            user.as_ref(),
+            StatusCode::OK,
+            &v.title,
+            Some(&v.og),
+            &v.data,
+        ));
     }
     let ctx = load(&state, &slug, number).await?;
     let file = |role| role_file(&state, ctx.version.id, role);
@@ -129,8 +179,6 @@ async fn serve(
         Target::Manifest => {
             send_file(&state, &file("manifest").await?, ctx.pinned, true, &headers).await
         }
-        Target::Note(_) if ctx.share.is_encrypted() => encrypted_page(&state, &ctx),
-        Target::Note(path) => note_page(&state, &ctx, &path, file("og").await.is_ok()).await,
         _ => Err(Error::not_found()),
     }
 }
@@ -280,16 +328,17 @@ async fn load_notes(
     Ok(notes)
 }
 
+/// One entry of the flat, indented file tree of a folder share.
+#[derive(Serialize)]
 pub struct TreeItem {
     pub name: String,
     pub href: String,
     pub depth: usize,
-    pub active: bool,
     pub folder: bool,
 }
 
-/// Flat, indented file tree of all notes in a folder share.
-fn tree(m: &Manifest, base: &str, current: &str) -> Vec<TreeItem> {
+/// File tree of all notes in a folder share.
+fn tree(m: &Manifest, base: &str) -> Vec<TreeItem> {
     let mut paths: Vec<&str> = m.notes().map(|f| f.path.as_str()).collect();
     paths.sort_by_key(|p| p.to_lowercase());
     let mut items = Vec::new();
@@ -297,13 +346,11 @@ fn tree(m: &Manifest, base: &str, current: &str) -> Vec<TreeItem> {
     for p in paths {
         let parts: Vec<&str> = p.split('/').collect();
         for d in 1..parts.len() {
-            let folder = parts[..d].join("/");
-            if folders.insert(folder) {
+            if folders.insert(parts[..d].join("/")) {
                 items.push(TreeItem {
                     name: parts[d - 1].into(),
                     href: String::new(),
                     depth: d - 1,
-                    active: false,
                     folder: true,
                 });
             }
@@ -313,88 +360,26 @@ fn tree(m: &Manifest, base: &str, current: &str) -> Vec<TreeItem> {
             name: parts[parts.len() - 1].trim_end_matches(".md").into(),
             href: render::note_url(m, base, f),
             depth: parts.len() - 1,
-            active: p == current,
             folder: false,
         });
     }
     items
 }
 
-pub struct Og {
+/// A viewer page: head tags for the shell and the data the frontend renders.
+pub struct View {
     pub title: String,
-    pub description: String,
-    pub url: String,
-    pub image: Option<String>,
+    pub og: Og,
+    pub data: Value,
 }
 
-#[derive(Template)]
-#[template(path = "note.html")]
-struct NoteTpl<'a> {
-    site: &'a str,
-    og: Og,
-    slug: &'a str,
-    base: &'a str,
-    content: String,
-    tree: Vec<TreeItem>,
-    version: &'a Version,
-    pinned: bool,
-    history: &'a str,
-    encrypted: bool,
-    /// Storage id of the shown note (plain shares; encrypted pages find it in the browser).
-    note_id: String,
-}
-
-async fn note_page(state: &AppState, ctx: &Ctx, path: &str, has_og: bool) -> Result<Response> {
-    let m = manifest(state, ctx.version.id).await?;
-    let path = urlencoding::decode(path).map_err(Error::internal)?;
-    let entry = m.note_by_slug(&path).ok_or_else(Error::not_found)?.clone();
-    let notes = load_notes(state, ctx.version.id, &m, &entry.path).await?;
-    let content = render::render_note(&m, &ctx.base, &entry.path, &|p| notes.get(p).cloned());
-    let is_index = entry.path == m.index;
-    let name = entry
-        .path
-        .rsplit('/')
-        .next()
-        .unwrap_or(&entry.path)
-        .trim_end_matches(".md")
-        .to_string();
-    let cfg = &state.config;
-    let title = if is_index {
-        ctx.share.title.clone().unwrap_or(m.title.clone())
-    } else {
-        name
-    };
-    let description = match (&ctx.share.description, is_index) {
-        (Some(d), true) => d.clone(),
-        _ => render::excerpt(notes.get(&entry.path).map_or("", String::as_str), 200),
-    };
-    let og = Og {
-        title,
-        description,
-        url: format!(
-            "{}{}",
-            cfg.public_url,
-            render::note_url(&m, &format!("/s/{}", ctx.share.slug), &entry)
-        ),
-        image: has_og.then(|| format!("{}{}/-/og.png", cfg.public_url, ctx.base)),
-    };
-    let tree = if ctx.share.kind == "folder" {
-        tree(&m, &ctx.base, &entry.path)
-    } else {
-        Vec::new()
-    };
-    page::render(NoteTpl {
-        site: &cfg.site_name,
-        og,
-        slug: &ctx.share.slug,
-        base: &ctx.base,
-        content,
-        tree,
-        version: &ctx.version,
-        pinned: ctx.pinned,
-        history: &ctx.share.history_mode,
-        encrypted: false,
-        note_id: entry.id.clone(),
+fn share_json(share: &Share) -> Value {
+    json!({
+        "slug": share.slug,
+        "kind": share.kind,
+        "encrypted": share.is_encrypted(),
+        "history_mode": share.history_mode,
+        "title": share.title,
     })
 }
 
@@ -407,33 +392,59 @@ fn encrypted_og(state: &AppState, share: &Share) -> Og {
     }
 }
 
-fn encrypted_page(state: &AppState, ctx: &Ctx) -> Result<Response> {
-    page::render(NoteTpl {
-        site: &state.config.site_name,
-        og: encrypted_og(state, &ctx.share),
-        slug: &ctx.share.slug,
-        base: &ctx.base,
-        content: String::new(),
-        tree: Vec::new(),
-        version: &ctx.version,
-        pinned: ctx.pinned,
-        history: &ctx.share.history_mode,
-        encrypted: true,
-        note_id: String::new(),
-    })
+async fn note_view(state: &AppState, ctx: &Ctx, path: &str) -> Result<View> {
+    let mut data = json!({
+        "view": "note",
+        "share": share_json(&ctx.share),
+        "version": ctx.version,
+        "pinned": ctx.pinned,
+        "base": ctx.base,
+        "note": null,
+        "tree": [],
+    });
+    if ctx.share.is_encrypted() {
+        return Ok(View {
+            title: "Encrypted note".into(),
+            og: encrypted_og(state, &ctx.share),
+            data,
+        });
+    }
+    let m = manifest(state, ctx.version.id).await?;
+    let path = urlencoding::decode(path).map_err(Error::internal)?;
+    let entry = m.note_by_slug(&path).ok_or_else(Error::not_found)?.clone();
+    let notes = load_notes(state, ctx.version.id, &m, &entry.path).await?;
+    let html = render::render_note(&m, &ctx.base, &entry.path, &|p| notes.get(p).cloned());
+    let is_index = entry.path == m.index;
+    let title = if is_index {
+        ctx.share.title.clone().unwrap_or(m.title.clone())
+    } else {
+        let name = entry.path.rsplit('/').next().unwrap_or(&entry.path);
+        name.trim_end_matches(".md").to_string()
+    };
+    let description = match (&ctx.share.description, is_index) {
+        (Some(d), true) => d.clone(),
+        _ => render::excerpt(notes.get(&entry.path).map_or("", String::as_str), 200),
+    };
+    let cfg = &state.config;
+    let has_og = role_file(state, ctx.version.id, "og").await.is_ok();
+    let og = Og {
+        title: title.clone(),
+        description,
+        url: format!(
+            "{}{}",
+            cfg.public_url,
+            render::note_url(&m, &format!("/s/{}", ctx.share.slug), &entry)
+        ),
+        image: has_og.then(|| format!("{}{}/-/og.png", cfg.public_url, ctx.base)),
+    };
+    data["note"] = json!({ "id": entry.id, "path": entry.path, "title": title, "html": html });
+    if ctx.share.kind == "folder" {
+        data["tree"] = json!(tree(&m, &ctx.base));
+    }
+    Ok(View { title, og, data })
 }
 
-#[derive(Template)]
-#[template(path = "history.html")]
-struct HistoryTpl<'a> {
-    site: &'a str,
-    og: Og,
-    slug: &'a str,
-    versions: Vec<Version>,
-    diff: bool,
-}
-
-async fn history(state: &AppState, slug: &str) -> Result<Response> {
+async fn history_view(state: &AppState, slug: &str) -> Result<View> {
     let share = db::share_by_slug(&*state.db, slug)
         .await?
         .ok_or_else(Error::not_found)?;
@@ -454,33 +465,20 @@ async fn history(state: &AppState, slug: &str) -> Result<Response> {
             image: None,
         }
     };
-    page::render(HistoryTpl {
-        site: &state.config.site_name,
+    Ok(View {
+        title: og.title.clone(),
         og,
-        slug,
-        versions,
-        diff: share.history_mode == "diff",
+        data: json!({ "view": "history", "share": share_json(&share), "versions": versions }),
     })
 }
 
+#[derive(Serialize)]
 pub struct FileDiff {
     pub path: String,
     pub html: String,
 }
 
-#[derive(Template)]
-#[template(path = "diff.html")]
-struct DiffTpl<'a> {
-    site: &'a str,
-    og: Og,
-    slug: &'a str,
-    a: i64,
-    b: i64,
-    files: Vec<FileDiff>,
-    encrypted: bool,
-}
-
-async fn diff(state: &AppState, slug: &str, a: i64, b: i64) -> Result<Response> {
+async fn diff_view(state: &AppState, slug: &str, a: i64, b: i64) -> Result<View> {
     let share = db::share_by_slug(&*state.db, slug)
         .await?
         .ok_or_else(Error::not_found)?;
@@ -493,55 +491,57 @@ async fn diff(state: &AppState, slug: &str, a: i64, b: i64) -> Result<Response> 
     let vb = db::version(&*state.db, share.id, b)
         .await?
         .ok_or_else(Error::not_found)?;
+    let mut data =
+        json!({ "view": "diff", "share": share_json(&share), "a": a, "b": b, "files": null });
+    if share.is_encrypted() {
+        return Ok(View {
+            title: "Encrypted note".into(),
+            og: encrypted_og(state, &share),
+            data,
+        });
+    }
+    let (ma, mb) = (manifest(state, va.id).await?, manifest(state, vb.id).await?);
+    let paths: BTreeSet<&str> = ma
+        .notes()
+        .chain(mb.notes())
+        .map(|f| f.path.as_str())
+        .collect();
     let mut files = Vec::new();
-    let og = if share.is_encrypted() {
-        encrypted_og(state, &share)
-    } else {
-        let (ma, mb) = (manifest(state, va.id).await?, manifest(state, vb.id).await?);
-        let paths: BTreeSet<&str> = ma
-            .notes()
-            .chain(mb.notes())
-            .map(|f| f.path.as_str())
-            .collect();
-        for p in paths {
-            let text = |m: &Manifest, vid: i64| {
-                let id = m.file(p).map(|f| f.id.clone());
-                async move {
-                    match id {
-                        Some(id) => match db::version_file(&*state.db, vid, &id).await? {
-                            Some(f) => blob_text(state, &f).await,
-                            None => Ok(String::new()),
-                        },
+    for p in paths {
+        let text = |m: &Manifest, vid: i64| {
+            let id = m.file(p).map(|f| f.id.clone());
+            async move {
+                match id {
+                    Some(id) => match db::version_file(&*state.db, vid, &id).await? {
+                        Some(f) => blob_text(state, &f).await,
                         None => Ok(String::new()),
-                    }
+                    },
+                    None => Ok(String::new()),
                 }
-            };
-            let (ta, tb) = (text(&ma, va.id).await?, text(&mb, vb.id).await?);
-            if ta != tb {
-                files.push(FileDiff {
-                    path: p.to_string(),
-                    html: render::diff_html(&ta, &tb),
-                });
             }
+        };
+        let (ta, tb) = (text(&ma, va.id).await?, text(&mb, vb.id).await?);
+        if ta != tb {
+            files.push(FileDiff {
+                path: p.to_string(),
+                html: render::diff_html(&ta, &tb),
+            });
         }
-        Og {
-            title: format!(
-                "Changes {a} → {b} · {}",
-                share.title.clone().unwrap_or_else(|| slug.into())
-            ),
+    }
+    data["files"] = json!(files);
+    let title = format!(
+        "Changes {a} → {b} · {}",
+        share.title.clone().unwrap_or_else(|| slug.into())
+    );
+    Ok(View {
+        og: Og {
+            title: title.clone(),
             description: String::new(),
             url: format!("{}/s/{slug}/-/diff/{a}/{b}", state.config.public_url),
             image: None,
-        }
-    };
-    page::render(DiffTpl {
-        site: &state.config.site_name,
-        og,
-        slug,
-        a,
-        b,
-        files,
-        encrypted: share.is_encrypted(),
+        },
+        title,
+        data,
     })
 }
 

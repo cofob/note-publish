@@ -7,7 +7,7 @@ routes = [{ pattern = "note.cofob.dev", custom_domain = true }]
 command = "cargo install -q worker-build && worker-build --release"
 
 [assets]
-directory = "../../web/dist"
+directory = "../../web/build"
 
 [[d1_databases]]
 binding = "DB"

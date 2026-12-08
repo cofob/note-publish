@@ -5,7 +5,7 @@
 // Legacy Ink (before 0.4) used ```handwritten-ink / ```handdrawn-ink code blocks pointing to
 // `.writing` / `.drawing` JSON files with a `previewUri` image.
 import { type App, TFile } from "obsidian";
-import type { SourceFile } from "../../web/src/publish";
+import type { SourceFile } from "../../web/src/lib/publish";
 
 const te = new TextEncoder();
 const td = new TextDecoder();

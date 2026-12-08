@@ -3,19 +3,29 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "cargo build -p note-publish-render --features wasm --target wasm32-unknown-unknown --release && wasm-bindgen ../target/wasm32-unknown-unknown/release/note_publish_render.wasm --target web --out-dir src/wasm && wasm-opt -Oz src/wasm/note_publish_render_bg.wasm -o src/wasm/note_publish_render_bg.wasm",
-    "build": "bun run wasm && bun build.ts",
-    "check": "tsc --noEmit"
+    "wasm": "cargo build -p note-publish-render --features wasm --target wasm32-unknown-unknown --release && wasm-bindgen ../target/wasm32-unknown-unknown/release/note_publish_render.wasm --target web --out-dir src/lib/wasm && wasm-opt -Oz src/lib/wasm/note_publish_render_bg.wasm -o src/lib/wasm/note_publish_render_bg.wasm",
+    "font": "mkdir -p static/assets && cp node_modules/@cofob2/design-system-css/dist/fonts/Manrope.woff2 static/assets/manrope.woff2",
+    "build": "bun run wasm && bun run font && vite build",
+    "dev": "vite dev",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
-    "@cofob2/design-system-css": "*",
+    "@cofob2/design-system-css": "0.5.0",
+    "@cofob2/design-system-svelte": "0.5.0",
+    "@lucide/svelte": "^1.88.0",
     "fflate": "^0.8.4",
     "highlight.js": "^11.11.1",
     "katex": "^0.16.22",
     "mermaid": "^11.12.0"
   },
   "devDependencies": {
+    "@sveltejs/adapter-static": "3.0.11",
+    "@sveltejs/kit": "2.70.3",
+    "@sveltejs/vite-plugin-svelte": "7.2.0",
     "@types/bun": "latest",
-    "typescript": "^5.9.0"
+    "svelte": "5.56.4",
+    "svelte-check": "4.7.2",
+    "typescript": "^5.9.0",
+    "vite": "8.1.4"
   }
 }
